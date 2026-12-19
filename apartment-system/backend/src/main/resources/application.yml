@@ -1,0 +1,47 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: apartment-backend
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3306/apartment_management?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:ServBay.dev}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+    default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+  type-aliases-package: com.apartment
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:apartment-management-graduation-project-secret-key-2026}
+    expire-minutes: 720
+  file:
+    base-dir: ${FILE_BASE_DIR:./data/files}
+  ai:
+    # 智谱 GLM 配置：知识库未命中时调用大模型补充答复
+    # 密钥建议用环境变量 GLM_API_KEY 注入，不要把真实密钥提交到公开仓库
+    enabled: ${AI_ENABLED:true}
+    # 真实密钥不写入仓库，启动前通过环境变量 GLM_API_KEY 注入
+    api-key: ${GLM_API_KEY:}
+    base-url: ${GLM_BASE_URL:https://open.bigmodel.cn/api/paas/v4/chat/completions}
+    model: ${GLM_MODEL:glm-4-flash}
+    timeout-seconds: ${GLM_TIMEOUT_SECONDS:25}
+
+logging:
+  level:
+    com.apartment: debug

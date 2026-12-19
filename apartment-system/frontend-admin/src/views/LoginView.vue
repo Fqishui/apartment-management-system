@@ -1,0 +1,308 @@
+<template>
+  <div class="login-page">
+    <section class="brand-side">
+      <div class="glow glow-a"></div>
+      <div class="glow glow-b"></div>
+
+      <div class="brand-head">
+        <div class="mark">寓</div>
+        <span>住宅公寓管理系统</span>
+      </div>
+
+      <div class="brand-body">
+        <h1>让公寓管理<br />更简单、更清晰</h1>
+        <p>面向管理员的一体化后台：房源维护、入住审批、门禁授权、公告与统计报表集中处理。</p>
+
+        <ul class="feature-list">
+          <li v-for="item in features" :key="item.title">
+            <el-icon><component :is="item.icon" /></el-icon>
+            <div>
+              <div class="feature-title">{{ item.title }}</div>
+              <div class="feature-desc">{{ item.desc }}</div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="brand-foot">毕业设计演示系统 · 电脑端管理后台</div>
+    </section>
+
+    <section class="form-side">
+      <div class="form-card">
+        <h2>管理员登录</h2>
+        <p class="sub">请使用管理员账号进入后台</p>
+
+        <el-form ref="formRef" :model="form" :rules="rules" size="large" @keyup.enter="submit">
+          <el-form-item prop="username">
+            <el-input v-model="form.username" placeholder="请输入用户名" :prefix-icon="User" clearable />
+          </el-form-item>
+          <el-form-item prop="password">
+            <el-input
+              v-model="form.password"
+              type="password"
+              placeholder="请输入密码"
+              :prefix-icon="Lock"
+              show-password
+            />
+          </el-form-item>
+
+          <el-button type="primary" class="submit-btn" :loading="loading" @click="submit">
+            登 录
+          </el-button>
+        </el-form>
+
+        <div class="demo-tip">
+          <span>演示账号：admin / 123456</span>
+          <el-button link type="primary" @click="fillDemo">一键填入</el-button>
+        </div>
+      </div>
+
+      <div class="form-foot">© 2026 住宅公寓管理系统</div>
+    </section>
+  </div>
+</template>
+
+<script setup>
+import { reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { User, Lock } from '@element-plus/icons-vue'
+import { useAuthStore } from '@/store/auth'
+
+const router = useRouter()
+const auth = useAuthStore()
+
+const formRef = ref(null)
+const loading = ref(false)
+
+const form = reactive({
+  username: 'admin',
+  password: '123456'
+})
+
+const rules = {
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
+}
+
+const features = [
+  { icon: 'OfficeBuilding', title: '房源与楼宇', desc: '楼宇、房间状态一处维护' },
+  { icon: 'Tickets', title: '入住审批', desc: '审核、确认入住、退房办结全流程' },
+  { icon: 'PieChart', title: '统计报表', desc: '入住率与申请趋势随时查看' }
+]
+
+function fillDemo() {
+  form.username = 'admin'
+  form.password = '123456'
+}
+
+async function submit() {
+  if (!formRef.value) {
+    return
+  }
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) {
+    return
+  }
+  loading.value = true
+  try {
+    await auth.login({ username: form.username, password: form.password })
+    ElMessage.success('登录成功')
+    router.replace('/dashboard')
+  } catch (e) {
+    // 错误提示已在请求拦截中统一处理
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<style scoped>
+.login-page {
+  display: flex;
+  height: 100vh;
+  background: #fff;
+}
+
+.brand-side {
+  position: relative;
+  width: 52%;
+  min-width: 460px;
+  background: linear-gradient(150deg, #0d1730 0%, #16233f 55%, #1c2f57 100%);
+  color: #fff;
+  padding: 42px 56px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(2px);
+  opacity: 0.55;
+}
+
+.glow-a {
+  width: 420px;
+  height: 420px;
+  right: -140px;
+  top: -120px;
+  background: radial-gradient(circle, rgba(74, 125, 255, 0.55), transparent 65%);
+}
+
+.glow-b {
+  width: 360px;
+  height: 360px;
+  left: -120px;
+  bottom: -140px;
+  background: radial-gradient(circle, rgba(47, 180, 160, 0.45), transparent 65%);
+}
+
+.brand-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+  letter-spacing: 1px;
+  font-weight: 600;
+}
+
+.mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #4a7dff, #2f63f2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  box-shadow: 0 8px 20px rgba(47, 99, 242, 0.45);
+}
+
+.brand-body {
+  position: relative;
+  margin-top: auto;
+  margin-bottom: auto;
+  max-width: 460px;
+}
+
+.brand-body h1 {
+  font-size: 38px;
+  line-height: 1.35;
+  font-weight: 700;
+  margin: 0 0 18px;
+  letter-spacing: 1px;
+}
+
+.brand-body p {
+  color: #9fb0cc;
+  font-size: 14px;
+  line-height: 1.9;
+  margin: 0 0 34px;
+}
+
+.feature-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.feature-list li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.feature-list .el-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #7ea6ff;
+  font-size: 17px;
+  flex-shrink: 0;
+}
+
+.feature-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.feature-desc {
+  font-size: 12px;
+  color: #8b9cb8;
+  margin-top: 4px;
+}
+
+.brand-foot {
+  position: relative;
+  font-size: 12px;
+  color: #6d7d99;
+}
+
+.form-side {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  position: relative;
+}
+
+.form-card {
+  width: 100%;
+  max-width: 360px;
+}
+
+.form-card h2 {
+  font-size: 26px;
+  margin: 0 0 8px;
+  letter-spacing: 1px;
+}
+
+.sub {
+  color: var(--text-sub);
+  font-size: 13px;
+  margin: 0 0 30px;
+}
+
+.submit-btn {
+  width: 100%;
+  height: 46px;
+  font-size: 15px;
+  letter-spacing: 4px;
+  margin-top: 6px;
+  box-shadow: 0 10px 22px rgba(47, 99, 242, 0.25);
+}
+
+.demo-tip {
+  margin-top: 22px;
+  padding: 10px 14px;
+  background: var(--brand-light);
+  border-radius: 8px;
+  font-size: 12px;
+  color: #4a5b76;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.form-foot {
+  position: absolute;
+  bottom: 24px;
+  font-size: 12px;
+  color: #a9b4c6;
+}
+
+@media (max-width: 900px) {
+  .brand-side {
+    display: none;
+  }
+}
+</style>

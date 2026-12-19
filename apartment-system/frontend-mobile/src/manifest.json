@@ -1,0 +1,21 @@
+{
+  "name": "住宅公寓服务",
+  "appid": "",
+  "description": "住宅公寓管理系统 业主端",
+  "versionName": "1.0.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "vueVersion": "3",
+  "app-plus": {
+    "usingComponents": true,
+    "nvueStyleCompiler": "uni-app",
+    "compilerVersion": 3
+  },
+  "h5": {
+    "title": "住宅公寓服务",
+    "router": {
+      "mode": "hash",
+      "base": "/"
+    }
+  }
+}
