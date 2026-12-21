@@ -24,7 +24,12 @@
         <div class="condition-grid">
           <el-form-item label="期望户型">
             <el-select v-model="form.layout" placeholder="不限" clearable>
-              <el-option v-for="item in options.layouts" :key="item" :label="item" :value="item" />
+              <el-option
+                v-for="item in options.layouts"
+                :key="item"
+                :label="item"
+                :value="item"
+              />
             </el-select>
           </el-form-item>
 
@@ -81,42 +86,69 @@
         </el-form-item>
 
         <div class="condition-actions">
-          <el-button type="primary" :icon="MagicStick" :loading="loading" @click="handleRecommend">
+          <el-button
+            type="primary"
+            :icon="MagicStick"
+            :loading="loading"
+            @click="handleRecommend"
+          >
             开始推荐
           </el-button>
-          <el-button @click="handleReset">重置条件</el-button>
-          <span class="condition-tip">至少设置一项条件；未设置的维度不参与加权计算。</span>
+          <el-button :disabled="loading" @click="handleReset">
+            重置条件
+          </el-button>
+          <span class="condition-tip">
+            至少设置一项条件；未设置的维度不参与加权计算。
+          </span>
         </div>
       </el-form>
     </div>
 
     <div class="panel">
       <div class="result-head">
-        <div>
+        <div class="result-heading">
           <span class="panel-title">推荐结果</span>
           <span v-if="result" class="muted">
-            已评估 {{ result.candidateCount }} 间空置房源，按匹配度返回 {{ result.total }} 间
+            已评估 {{ result.candidateCount ?? 0 }} 间空置房源，
+            按匹配度返回 {{ result.total ?? result.recommendations?.length ?? 0 }} 间
           </span>
         </div>
-        <el-button v-if="searched" :icon="Refresh" size="small" @click="handleRecommend">
+
+        <el-button
+          v-if="searched"
+          :icon="Refresh"
+          size="small"
+          :loading="loading"
+          @click="handleRecommend"
+        >
           重新计算
         </el-button>
       </div>
 
       <el-empty
-        v-if="!result || !result.recommendations || !result.recommendations.length"
-        :description="searched ? '当前条件下没有可推荐的空置房源' : '设置条件后点击「开始推荐」，这里会显示匹配度排序结果'"
+        v-if="!result || !Array.isArray(result.recommendations) || !result.recommendations.length"
+        :description="searched
+          ? '当前条件下没有可推荐的空置房源'
+          : '设置条件后点击「开始推荐」，这里会显示匹配度排序结果'"
       />
 
       <div v-else v-loading="loading" class="rec-list">
-        <div v-for="(item, index) in result.recommendations" :key="item.roomId" class="rec-card">
-          <div class="rank" :class="{ top: index === 0 }">{{ index + 1 }}</div>
+        <div
+          v-for="(item, index) in result.recommendations"
+          :key="item.roomId"
+          class="rec-card"
+        >
+          <div class="rank" :class="{ top: index === 0 }">
+            {{ index + 1 }}
+          </div>
 
           <div class="rec-body">
             <div class="rec-title-row">
-              <span class="rec-room">{{ item.buildingName }} · {{ item.roomNumber }}</span>
+              <span class="rec-room">
+                {{ item.buildingName || '公寓' }} · {{ item.roomNumber || '-' }}
+              </span>
               <el-tag :type="levelTagType(item.matchLevel)" effect="light" size="small">
-                {{ item.matchLevelLabel }}
+                {{ item.matchLevelLabel || '匹配结果' }}
               </el-tag>
             </div>
 
@@ -125,23 +157,32 @@
               <span v-if="item.publicDesc">{{ item.publicDesc }}</span>
             </div>
 
-            <div class="rec-dims">
-              <span v-for="dim in dimsOf(item)" :key="dim.label" class="dim-chip">
+            <div v-if="dimsOf(item).length" class="rec-dims">
+              <span
+                v-for="dim in dimsOf(item)"
+                :key="dim.key"
+                class="dim-chip"
+              >
                 {{ dim.label }} {{ dim.weight }} · {{ dim.score }} 分
               </span>
             </div>
 
-            <ul class="rec-reasons">
-              <li v-for="reason in item.reasons" :key="reason">{{ reason }}</li>
+            <ul
+              v-if="Array.isArray(item.reasons) && item.reasons.length"
+              class="rec-reasons"
+            >
+              <li v-for="(reason, reasonIndex) in item.reasons" :key="reasonIndex">
+                {{ reason }}
+              </li>
             </ul>
           </div>
 
           <div class="rec-side">
-            <div class="rec-score">{{ item.score.toFixed(1) }}</div>
+            <div class="rec-score">{{ formatScore(item.score) }}</div>
             <div class="rec-score-label">综合匹配度</div>
             <el-progress
               class="rec-progress"
-              :percentage="Number(item.score)"
+              :percentage="scorePercentage(item.score)"
               :show-text="false"
               :stroke-width="6"
               :color="levelColor(item.matchLevel)"
@@ -161,9 +202,14 @@
 
     <el-dialog v-model="applyVisible" title="提交入住申请" width="480px">
       <div class="apply-room">
-        <div class="cell-main">{{ currentRoom?.buildingName }} · {{ currentRoom?.roomNumber }}</div>
-        <div class="cell-sub">{{ currentRoom?.layoutDesc || '户型信息待完善' }}</div>
+        <div class="cell-main">
+          {{ currentRoom?.buildingName || '公寓' }} · {{ currentRoom?.roomNumber || '-' }}
+        </div>
+        <div class="cell-sub">
+          {{ currentRoom?.layoutDesc || '户型信息待完善' }}
+        </div>
       </div>
+
       <el-form label-position="top">
         <el-form-item label="申请说明">
           <el-input
@@ -176,30 +222,39 @@
           />
         </el-form-item>
       </el-form>
+
       <div class="dialog-tip">
         推荐结果不预留房源，提交后仍需物业审批；审批通过并确认入住后生成入住记录与凭证。
       </div>
+
       <template #footer>
         <el-button @click="applyVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitApply">提交申请</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitApply">
+          提交申请
+        </el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { MagicStick, Refresh } from '@element-plus/icons-vue'
-import { recommendationOptions, recommendRooms, submitCheckIn, getProfile } from '@/api'
+import {
+  recommendationOptions,
+  recommendRooms,
+  submitCheckIn,
+  getProfile
+} from '@/api'
 import { useAuthStore } from '@/store/auth'
 import { newRequestKey } from '@/utils/download'
 
 const router = useRouter()
 const auth = useAuthStore()
 
-// 四维权重与后端 RecommendationWeight 保持一致，仅用于展示
+// 四维权重与后端 RecommendationWeight 保持一致，仅用于展示。
 const DIMENSIONS = [
   { key: 'layoutScore', label: '户型', weight: '35%' },
   { key: 'areaScore', label: '面积', weight: '30%' },
@@ -231,39 +286,53 @@ const applyRemark = ref('')
 const submitting = ref(false)
 const currentRoom = ref(null)
 
+let recommendRequestId = 0
+
 function dimsOf(item) {
-  const details = item.scoreDetails || {}
-  return DIMENSIONS.filter((dim) => details[dim.key] !== null && details[dim.key] !== undefined).map(
-    (dim) => ({ label: dim.label, weight: dim.weight, score: details[dim.key] })
-  )
+  const details = item?.scoreDetails || {}
+
+  return DIMENSIONS
+    .filter(dim => details[dim.key] !== null && details[dim.key] !== undefined)
+    .map(dim => ({
+      key: dim.key,
+      label: dim.label,
+      weight: dim.weight,
+      score: details[dim.key]
+    }))
 }
 
 function levelTagType(level) {
-  if (level === 'HIGH') {
-    return 'success'
-  }
-  if (level === 'MEDIUM') {
-    return 'warning'
-  }
+  if (level === 'HIGH') return 'success'
+  if (level === 'MEDIUM') return 'warning'
   return 'info'
 }
 
 function levelColor(level) {
-  if (level === 'HIGH') {
-    return '#67c23a'
-  }
-  if (level === 'MEDIUM') {
-    return '#e6a23c'
-  }
+  if (level === 'HIGH') return '#67c23a'
+  if (level === 'MEDIUM') return '#e6a23c'
   return '#909399'
+}
+
+function formatScore(score) {
+  const value = Number(score)
+  return Number.isFinite(value) ? value.toFixed(1) : '—'
+}
+
+function scorePercentage(score) {
+  const value = Number(score)
+
+  if (!Number.isFinite(value)) return 0
+
+  return Math.min(100, Math.max(0, value))
 }
 
 async function loadOptions() {
   try {
     const data = await recommendationOptions()
-    options.layouts = data.layouts || []
-    options.features = data.features || []
-    options.buildings = data.buildings || []
+
+    options.layouts = Array.isArray(data?.layouts) ? data.layouts : []
+    options.features = Array.isArray(data?.features) ? data.features : []
+    options.buildings = Array.isArray(data?.buildings) ? data.buildings : []
   } catch (e) {
     options.layouts = []
     options.features = []
@@ -271,81 +340,116 @@ async function loadOptions() {
   }
 }
 
-/** 刷新账号审核状态，避免登录后物业刚通过审核仍显示未认证 */
+/** 刷新账号审核状态，避免登录后物业刚通过审核仍显示旧状态。 */
 async function refreshProfile() {
   try {
     const profile = await getProfile()
-    auth.updateUser({ auditStatus: profile.auditStatus, displayName: profile.displayName })
+
+    if (profile) {
+      auth.updateUser(profile)
+    }
   } catch (e) {
-    // 忽略，保持登录时状态
+    // 获取失败时保留登录态中的账号信息。
   }
 }
 
+function hasAreaCondition(value) {
+  return value !== null && value !== undefined && value !== ''
+}
+
+/**
+ * 至少需要设置一个有效条件。
+ * 面积 0 是合法数值，因此不能通过 Boolean(minArea) 判断。
+ */
 function hasCondition() {
   return Boolean(
     form.layout ||
-      form.buildingId ||
-      form.keywords.length ||
-      form.minArea !== null ||
-      form.minArea !== undefined ||
-      form.maxArea !== null ||
-      form.maxArea !== undefined
+    form.buildingId ||
+    form.keywords.length > 0 ||
+    hasAreaCondition(form.minArea) ||
+    hasAreaCondition(form.maxArea)
   )
 }
 
+function buildPayload() {
+  const payload = {
+    topN: form.topN
+  }
+
+  if (form.layout) {
+    payload.layout = form.layout
+  }
+
+  if (hasAreaCondition(form.minArea)) {
+    payload.minArea = form.minArea
+  }
+
+  if (hasAreaCondition(form.maxArea)) {
+    payload.maxArea = form.maxArea
+  }
+
+  if (form.buildingId !== '' && form.buildingId !== null) {
+    payload.buildingId = form.buildingId
+  }
+
+  if (form.keywords.length > 0) {
+    payload.keywords = [...form.keywords]
+  }
+
+  return payload
+}
+
 async function handleRecommend() {
+  if (loading.value) return
+
   if (!hasCondition()) {
     ElMessage.warning('请至少设置一项推荐条件')
     return
   }
-  if (
-    form.minArea !== null &&
-    form.minArea !== undefined &&
-    form.maxArea !== null &&
-    form.maxArea !== undefined &&
-    form.minArea > form.maxArea
-  ) {
+
+  const hasMinArea = hasAreaCondition(form.minArea)
+  const hasMaxArea = hasAreaCondition(form.maxArea)
+
+  if (hasMinArea && hasMaxArea && Number(form.minArea) > Number(form.maxArea)) {
     ElMessage.warning('最小面积不能大于最大面积')
     return
   }
 
-  const payload = { topN: form.topN }
-  if (form.layout) {
-    payload.layout = form.layout
-  }
-  if (form.minArea !== null && form.minArea !== undefined) {
-    payload.minArea = form.minArea
-  }
-  if (form.maxArea !== null && form.maxArea !== undefined) {
-    payload.maxArea = form.maxArea
-  }
-  if (form.buildingId) {
-    payload.buildingId = form.buildingId
-  }
-  if (form.keywords.length) {
-    payload.keywords = [...form.keywords]
-  }
-
+  const requestId = ++recommendRequestId
   loading.value = true
+  searched.value = true
+
   try {
-    result.value = await recommendRooms(payload)
+    const data = await recommendRooms(buildPayload())
+
+    if (requestId !== recommendRequestId) return
+
+    result.value = data || null
   } catch (e) {
+    if (requestId !== recommendRequestId) return
     result.value = null
   } finally {
-    searched.value = true
-    loading.value = false
+    if (requestId === recommendRequestId) {
+      loading.value = false
+    }
   }
 }
 
 function handleReset() {
+  if (loading.value) return
+
+  recommendRequestId += 1
+
   form.layout = ''
   form.minArea = null
   form.maxArea = null
   form.buildingId = ''
   form.keywords = []
   form.topN = 10
+
   result.value = null
   searched.value = false
+  loading.value = false
 }
 
 function openApply(item) {
@@ -353,34 +457,53 @@ function openApply(item) {
     ElMessage.warning('账号审核通过后才能提交入住申请')
     return
   }
+
+  if (!item || item.roomId === null || item.roomId === undefined) {
+    ElMessage.warning('房源信息不完整，暂时无法提交申请')
+    return
+  }
+
   currentRoom.value = item
   applyRemark.value = ''
   applyVisible.value = true
 }
 
 async function submitApply() {
-  if (!currentRoom.value) {
+  if (!currentRoom.value || submitting.value) return
+
+  if (auth.auditStatus !== 'APPROVED') {
+    ElMessage.warning('账号审核通过后才能提交入住申请')
     return
   }
+
   submitting.value = true
+
   try {
     await submitCheckIn({
       roomId: currentRoom.value.roomId,
       remark: applyRemark.value,
       requestKey: newRequestKey('pc-rec')
     })
+
     ElMessage.success('入住申请已提交，请等待物业审批')
     applyVisible.value = false
     router.push('/applications')
   } catch (e) {
-    // 错误提示已在请求拦截中统一处理
+    // 请求拦截器统一处理错误提示。
   } finally {
     submitting.value = false
   }
 }
 
 onMounted(async () => {
-  await Promise.all([loadOptions(), refreshProfile()])
+  await Promise.all([
+    loadOptions(),
+    refreshProfile()
+  ])
+})
+
+onBeforeUnmount(() => {
+  recommendRequestId += 1
 })
 </script>
 
@@ -401,6 +524,10 @@ onMounted(async () => {
   gap: 0 18px;
 }
 
+.condition-grid :deep(.el-select) {
+  width: 100%;
+}
+
 .area-range {
   display: flex;
   align-items: center;
@@ -411,6 +538,7 @@ onMounted(async () => {
 .area-range :deep(.el-input-number) {
   flex: 1;
   width: auto;
+  min-width: 0;
 }
 
 .range-sep {
@@ -439,6 +567,13 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 14px;
+}
+
+.result-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .rec-list {
@@ -478,7 +613,7 @@ onMounted(async () => {
 .rank.top {
   background: linear-gradient(135deg, #4a7dff, #2f63f2);
   color: #fff;
-  box-shadow: 0 4px 12px rgba(47, 99, 242, 0.32);
+  box-shadow: 0 4px 12px rgba(47, 99, 242, 0.25);
 }
 
 .rec-body {
@@ -490,11 +625,13 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .rec-room {
   font-size: 15px;
   font-weight: 600;
+  word-break: break-word;
 }
 
 .rec-meta {
@@ -582,6 +719,50 @@ onMounted(async () => {
 @media (max-width: 1100px) {
   .condition-grid {
     grid-template-columns: repeat(2, minmax(160px, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .rec-card {
+    flex-wrap: wrap;
+  }
+
+  .rec-body {
+    flex-basis: calc(100% - 44px);
+  }
+
+  .rec-side {
+    width: 100%;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    padding: 12px 0 0;
+    border-left: none;
+    border-top: 1px dashed #e8eefb;
+  }
+
+  .rec-progress {
+    flex: 1;
+    max-width: 180px;
+  }
+}
+
+@media (max-width: 560px) {
+  .condition-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .condition-actions {
+    align-items: flex-start;
+  }
+
+  .result-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .rec-side {
+    flex-wrap: wrap;
   }
 }
 </style>
