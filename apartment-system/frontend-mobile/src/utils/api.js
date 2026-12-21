@@ -41,6 +41,14 @@ export const listVehicles = () => get('/api/owner/vehicles')
 export const submitVehicle = (data) => post('/api/owner/vehicles', data)
 export const cancelVehicle = (id) => put(`/api/owner/vehicles/${id}/cancel`)
 
+// ---------- 缴费中心 ----------
+export const pageBills = (params) => get('/api/owner/bills', params)
+export const billSummary = () => get('/api/owner/bills/summary')
+export const billDetail = (id) => get(`/api/owner/bills/${id}`)
+export const payBill = (id, data) => post(`/api/owner/bills/${id}/pay`, data)
+export const confirmPayment = (orderNo) => post(`/api/owner/payments/${orderNo}/confirm`)
+export const pagePayments = (params) => get('/api/owner/payments', params)
+
 // ---------- 智能咨询 ----------
 export const askConsultation = (data) => post('/api/owner/consultation/ask', data)
 export const listSessions = () => get('/api/owner/consultation/sessions')

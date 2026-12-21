@@ -53,6 +53,25 @@
       }
     },
     {
+      "path": "pages/bills/index",
+      "style": {
+        "navigationBarTitleText": "缴费中心",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/bills/detail",
+      "style": {
+        "navigationBarTitleText": "账单详情"
+      }
+    },
+    {
+      "path": "pages/bills/records",
+      "style": {
+        "navigationBarTitleText": "缴费记录"
+      }
+    },
+    {
       "path": "pages/stays/stays",
       "style": {
         "navigationBarTitleText": "我的入住"
@@ -128,6 +147,10 @@
       {
         "pagePath": "pages/applications/applications",
         "text": "申请"
+      },
+      {
+        "pagePath": "pages/bills/index",
+        "text": "缴费"
       },
       {
         "pagePath": "pages/notices/notices",
