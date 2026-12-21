@@ -54,3 +54,12 @@ export const closeSession = (sessionId) =>
 
 // ---------- 密码 ----------
 export const changePassword = (data) => request.put('/api/owner/password', data)
+
+// ---------- 缴费 ----------
+export const pageBills = (params) => request.get('/api/owner/bills', { params })
+export const billSummary = () => request.get('/api/owner/bills/summary')
+export const billDetail = (id) => request.get(`/api/owner/bills/${id}`)
+export const payBill = (id, data) => request.post(`/api/owner/bills/${id}/pay`, data)
+export const confirmPayment = (orderNo) => request.post(`/api/owner/payments/${orderNo}/confirm`)
+export const pagePayments = (params) => request.get('/api/owner/payments', { params })
+export const paymentReceipt = (recordNo) => request.get(`/api/owner/payments/${recordNo}`)

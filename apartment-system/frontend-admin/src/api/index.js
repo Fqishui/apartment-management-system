@@ -17,6 +17,11 @@ export const changeAccountStatus = (id, enabled) =>
 export const pageLoginLogs = (params) => request.get('/api/admin/logs/login', { params })
 export const pageOperationLogs = (params) => request.get('/api/admin/logs/operation', { params })
 
+// ---------- 财务监管（管理员专属，只读） ----------
+export const financeOverview = () => request.get('/api/admin/finance/overview')
+export const pageFinanceBills = (params) => request.get('/api/admin/finance/bills', { params })
+export const pageFinancePayments = (params) => request.get('/api/admin/finance/payments', { params })
+
 // ---------- 业主账号与档案 ----------
 export const pageUsers = (params) => request.get('/api/operator/owners', { params })
 export const auditUser = (id, data) => request.put(`/api/operator/owners/${id}/audit`, data)

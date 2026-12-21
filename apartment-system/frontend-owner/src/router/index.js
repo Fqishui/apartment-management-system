@@ -128,6 +128,42 @@ const routes = [
         }
       },
       {
+        path: 'bills',
+        name: 'bills',
+        component: () => import('@/views/BillCenterView.vue'),
+        meta: {
+          title: '缴费中心',
+          icon: 'Money',
+          menuGroup: '缴费中心',
+          menuOrder: 1,
+          showInMenu: true
+        }
+      },
+      {
+        path: 'bills/:id',
+        name: 'bill-detail',
+        component: () => import('@/views/BillDetailView.vue'),
+        meta: {
+          title: '账单详情',
+          icon: 'Money',
+          menuGroup: '缴费中心',
+          menuOrder: 0,
+          showInMenu: false
+        }
+      },
+      {
+        path: 'payments',
+        name: 'payments',
+        component: () => import('@/views/PaymentListView.vue'),
+        meta: {
+          title: '缴费记录',
+          icon: 'Tickets',
+          menuGroup: '缴费中心',
+          menuOrder: 2,
+          showInMenu: true
+        }
+      },
+      {
         path: 'consultation',
         name: 'consultation',
         component: () => import('@/views/ConsultationView.vue'),

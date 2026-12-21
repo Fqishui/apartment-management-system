@@ -2,15 +2,15 @@
 
 毕业设计项目：面向住宅公寓的入住办理与物业服务管理系统。项目在原有「管理端 + 业主双端」的基础上，改造为 **系统管理端 / 物业服务端 / 业主双端** 的三平台结构，并引入 **ADMIN（系统管理员）/ OPERATOR（公寓运营人员）/ OWNER（业主）** 三类角色。
 
-改造过程严格保留原有入住、退房、审批、门禁、智能推荐与智能咨询业务逻辑，不重写核心 Service、不新增业务表；收费模块本期仅保留菜单入口，作为后续独立模块开发。
+改造过程严格保留原有入住、退房、审批、门禁、智能推荐与智能咨询业务逻辑，不重写核心 Service；收费业务作为独立模块新增（见第八节），采用模拟支付，不接入真实支付渠道。
 
 ## 一、平台与角色
 
 | 平台 | 工程目录 | 默认端口 | 登录角色 | 主要职责 |
 | --- | --- | --- | --- | --- |
-| 系统管理端 | `apartment-system/frontend-admin` | 5173 | ADMIN | 平台治理：系统概览、运营人员账号管理、业主账号查看、登录/操作日志审计、业务与资源全局监管 |
-| 物业服务端 | `apartment-system/frontend-property` | 5176 | OPERATOR | 日常业务：业主审核、房源运营、入住/退房办理、住户通行、访客与车辆、公告、智能咨询知识库、运营统计 |
-| 业主 PC 端 | `apartment-system/frontend-owner` | 5175 | OWNER | 我的入住与凭证、入住/退房申请、房源与智能推荐、门禁授权、访客车辆、公告、智能咨询 |
+| 系统管理端 | `apartment-system/frontend-admin` | 5173 | ADMIN | 平台治理：系统概览、运营人员账号管理、业主账号查看、登录/操作日志审计、业务与资源全局监管、财务监管（只读） |
+| 物业服务端 | `apartment-system/frontend-property` | 5176 | OPERATOR | 日常业务：业主审核、房源运营、入住/退房办理、住户通行、访客与车辆、公告、智能咨询知识库、运营统计、收费业务 |
+| 业主 PC 端 | `apartment-system/frontend-owner` | 5175 | OWNER | 我的入住与凭证、入住/退房申请、房源与智能推荐、门禁授权、访客车辆、公告、智能咨询、缴费中心 |
 | 业主手机端 | `apartment-system/frontend-mobile` | 5174（H5） | OWNER | 与业主 PC 端一致，面向移动端场景 |
 
 管理端侧重「管人与监管」，物业端侧重「办业务」，业主端功能与入口保持改造前一致，仅将审批主体文案统一为「物业」。
@@ -31,6 +31,7 @@ apartment-system/
 │  │  ├─ account/           # 认证、账号、业主档案
 │  │  ├─ application/       # 入住/退房申请与审批
 │  │  ├─ room/ notice/ access/ resident/ consultation/ recommendation/
+│  │  ├─ finance/            # 收费：收费标准、账单、模拟支付、缴费流水
 │  │  ├─ statistics/ system/ log/ common/ auth/
 │  ├─ src/main/resources/application.yml
 │  └─ src/test/java/        # 单元测试（JWT 拦截器、推荐算法等）
@@ -39,7 +40,7 @@ apartment-system/
 ├─ frontend-owner/          # 业主 PC 端（5175）
 ├─ frontend-mobile/         # 业主手机端（H5，5174）
 ├─ scripts/api-smoke.ps1    # 三平台三角色接口巡检脚本
-└─ sql/                     # 数据库脚本（01~04 按顺序执行）
+└─ sql/                     # 数据库脚本（01~05 按顺序执行）
 ```
 
 ## 四、数据库初始化
@@ -51,6 +52,7 @@ sql/01_schema.sql        # 建表与约束
 sql/02_seed.sql          # 基础演示数据（账号、楼宇房间、公告、知识库等）
 sql/03_seed_extra.sql    # 补充演示数据（咨询记录、访客车辆等）
 sql/04_seed_realistic.sql# 更贴近真实的演示数据
+sql/05_finance.sql       # 收费模块：room 增加 area/monthly_rent，新建收费相关表与种子数据
 ```
 
 连接配置位于 `backend/src/main/resources/application.yml`，默认读取环境变量 `MYSQL_USER`、`MYSQL_PASSWORD`，缺省为本机开发环境账号。
@@ -121,7 +123,47 @@ npm run dev:h5     # 默认 5173，被占用时自动顺延到 5174
 
 身份信息统一从 JWT 中解析，接口不接受前端传入的操作人参数。
 
-## 八、接口巡检
+## 八、收费业务模块
+
+### 数据模型
+
+- `room` 增加 `area`（建筑面积，㎡）、`monthly_rent`（月租金）两列
+- 新增 4 张表：`fee_rule`（收费标准）、`bill`（账单）、`payment_order`（支付订单）、`payment_record`（缴费流水）
+- 账单设唯一约束 `(room_id, fee_type, period)`，保证同房间、同费用类型、同所属期不重复开单
+
+### 计费口径
+
+| 费用类型 | 计算方式 |
+| --- | --- |
+| 房租 `RENT` | 房间 `monthly_rent` |
+| 物业费 `PROPERTY` | 房间 `area` × 标准单价（按面积） |
+| 水费 `WATER` / 电费 `ELECTRIC` | 物业按实际用量手工开单 |
+| 停车费 `PARKING` | 固定金额/月 |
+
+收费标准匹配顺序：房间级 > 楼宇级 > 全局；未匹配到规则的房间在生成结果中单独列出。
+
+### 业务流程
+
+1. 物业配置收费标准（类型、适用范围、单价、计费方式）
+2. 每月在「账单管理」生成本月账单：仅对在住（`stay_status = ACTIVE`）房间开单，已存在的自动跳过，并返回「新增 / 跳过 / 缺少规则」数量
+3. 业主在「缴费中心」查看账单，点击缴费后创建订单并确认支付，生成缴费凭证与流水
+4. 物业可作废待缴账单、登记线下收款；管理员只读查看应收、实收、逾期等汇总
+
+账单状态：`PENDING` 待缴、`PAID` 已缴清、`CANCELLED` 已取消；逾期由 `due_date` 与当前日期动态判断，不落库、不计滞纳金。
+
+### 接口
+
+| 前缀 | 允许角色 | 内容 |
+| --- | --- | --- |
+| `/api/owner/bills`、`/api/owner/payments` | OWNER | 账单列表/详情/汇总、下单、确认支付、缴费流水与凭证 |
+| `/api/operator/fee-rules`、`/api/operator/bills`、`/api/operator/payments` | ADMIN、OPERATOR | 收费标准维护、批量生成、手工补单、作废、线下收款、流水查询 |
+| `/api/admin/finance/**` | ADMIN | 财务总览、账单查询、流水查询（只读） |
+
+### 模拟支付说明
+
+不接入任何真实支付渠道。确认支付时在事务内将订单与账单置为已缴并写入缴费流水；通过 `request_key` 唯一约束与「仅更新待缴状态」的条件更新双重防护，避免重复支付。业主端页面与确认弹窗均明确标注「模拟支付，不会发起真实扣款」。
+
+## 九、接口巡检
 
 后端启动后可执行三平台三角色巡检脚本（含登录、角色入口校验、权限矩阵、业主端、物业运营端、管理端、异常分支共 68 项）：
 
@@ -131,8 +173,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File apartment-system\scripts\api
 
 脚本输出每项 `PASS/FAIL` 与汇总结果，存在失败项时以非 0 退出码结束。
 
-## 九、其他说明
+## 十、其他说明
 
 - 运行期生成文件（导出报表、入住凭证等）位于 `backend/data/files`，已在 `.gitignore` 中排除。
 - 三个 Web 工程使用独立端口与独立本地存储键，可在同一浏览器同时登录不同角色。
-- 收费业务模块当前为占位页面，规划包含账单生成、在线缴费、押金结算与收费统计，后续独立开发。
+- 收费业务为模拟支付实现，金额与账单仅用于演示；押金结算、欠费滞纳金等未纳入本期范围。

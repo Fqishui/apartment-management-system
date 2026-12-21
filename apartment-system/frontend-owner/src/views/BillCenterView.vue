@@ -1,0 +1,553 @@
+<template>
+  <div class="page">
+    <div class="page-head">
+      <div>
+        <h2 class="page-title">缴费中心</h2>
+        <p class="page-desc">查看名下账单与逾期情况，在线完成模拟支付后即可获取缴费凭证。</p>
+      </div>
+      <el-button :icon="Refresh" :loading="loading" @click="loadAll">刷新</el-button>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <span class="stat-label">待缴金额</span>
+        <strong>{{ formatAmount(summary.pendingAmount) }}</strong>
+        <span class="stat-note">共 {{ summary.pendingCount }} 笔待缴账单</span>
+      </div>
+      <div class="stat-card stat-danger">
+        <span class="stat-label">逾期金额</span>
+        <strong>{{ formatAmount(summary.overdueAmount) }}</strong>
+        <span class="stat-note">共 {{ summary.overdueCount }} 笔账单已逾期</span>
+      </div>
+      <div class="stat-card stat-success">
+        <span class="stat-label">本年已缴金额</span>
+        <strong>{{ formatAmount(summary.paidAmount) }}</strong>
+        <span class="stat-note">本年已缴 {{ summary.paidCount }} 笔</span>
+      </div>
+      <div class="stat-card stat-muted">
+        <span class="stat-label">待缴笔数</span>
+        <strong>{{ summary.pendingCount }}</strong>
+        <span class="stat-note">其中逾期 {{ summary.overdueCount }} 笔</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="toolbar">
+        <el-select
+          v-model="query.status"
+          placeholder="全部状态"
+          clearable
+          style="width: 140px"
+          @change="handleFilterChange"
+        >
+          <el-option label="全部状态" value="" />
+          <el-option
+            v-for="item in statusOptions"
+            :key="item.value"
+            :label="item.label"
+            :value="item.value"
+          />
+        </el-select>
+
+        <el-select
+          v-model="query.feeType"
+          placeholder="费用类型"
+          clearable
+          style="width: 140px"
+          @change="handleFilterChange"
+        >
+          <el-option label="全部类型" value="" />
+          <el-option
+            v-for="item in feeTypeOptions"
+            :key="item.value"
+            :label="item.label"
+            :value="item.value"
+          />
+        </el-select>
+
+        <el-button :icon="Refresh" :loading="loading" @click="loadBills">刷新</el-button>
+        <el-button @click="handleReset">重置</el-button>
+
+        <span class="spacer"></span>
+        <span class="muted">共 {{ total }} 条账单</span>
+      </div>
+
+      <el-table
+        v-if="loading || bills.length > 0"
+        v-loading="loading"
+        :data="bills"
+        stripe
+        empty-text="暂无账单记录"
+      >
+        <el-table-column label="账单号" min-width="170">
+          <template #default="{ row }">
+            <div class="cell-main">{{ row.billNo || '-' }}</div>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="费用类型" width="110">
+          <template #default="{ row }">{{ feeTypeLabel(row) }}</template>
+        </el-table-column>
+
+        <el-table-column label="房源" min-width="150">
+          <template #default="{ row }">{{ roomLabel(row) }}</template>
+        </el-table-column>
+
+        <el-table-column label="所属期" width="100">
+          <template #default="{ row }">{{ row.period || '-' }}</template>
+        </el-table-column>
+
+        <el-table-column label="应缴金额" width="120">
+          <template #default="{ row }">
+            <span class="amount">{{ formatAmount(row.amount) }}</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="截止日期" width="120">
+          <template #default="{ row }">{{ formatDate(row.dueDate) }}</template>
+        </el-table-column>
+
+        <el-table-column label="状态" width="150">
+          <template #default="{ row }">
+            <el-tag :type="tagTypeOf(billStatusMap, row.billStatus)" effect="light" size="small">
+              {{ labelOf(billStatusMap, row.billStatus) }}
+            </el-tag>
+            <el-tag v-if="row.overdue" type="danger" effect="light" size="small" class="overdue-tag">
+              已逾期
+            </el-tag>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="操作" width="170" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="goDetail(row)">详情</el-button>
+            <el-button
+              v-if="row.billStatus === 'PENDING'"
+              link
+              type="warning"
+              @click="openPay(row)"
+            >
+              立即缴费
+            </el-button>
+            <span v-else class="muted">—</span>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <el-empty v-else description="暂无账单记录" :image-size="80">
+        <template #default>
+          <p class="muted">物业生成账单后会在此展示，可稍后刷新查看。</p>
+        </template>
+      </el-empty>
+
+      <div class="pager">
+        <el-pagination
+          v-model:current-page="query.pageNum"
+          v-model:page-size="query.pageSize"
+          :total="total"
+          :page-sizes="[10, 20, 50]"
+          layout="total, sizes, prev, pager, next"
+          @size-change="handlePageSizeChange"
+          @current-change="loadBills"
+        />
+      </div>
+    </div>
+
+    <el-dialog v-model="payVisible" title="确认缴费" width="480px">
+      <el-alert
+        type="warning"
+        :closable="false"
+        show-icon
+        title="模拟支付，不会发起真实扣款"
+        description="本次为演示环境的模拟支付，确认后仅更新账单状态并生成缴费凭证。"
+        class="pay-alert"
+      />
+
+      <div v-if="currentBill" class="summary-block">
+        <div class="summary-row">
+          <span>账单号</span>
+          <strong>{{ currentBill.billNo || '-' }}</strong>
+        </div>
+        <div class="summary-row">
+          <span>费用类型</span>
+          <strong>{{ feeTypeLabel(currentBill) }} · {{ currentBill.period || '-' }}</strong>
+        </div>
+        <div class="summary-row">
+          <span>房源</span>
+          <strong>{{ roomLabel(currentBill) }}</strong>
+        </div>
+        <div class="summary-row">
+          <span>截止日期</span>
+          <strong>{{ formatDate(currentBill.dueDate) }}</strong>
+        </div>
+        <div class="summary-row summary-amount">
+          <span>应缴金额</span>
+          <strong>{{ formatAmount(currentBill.amount) }}</strong>
+        </div>
+      </div>
+
+      <template #footer>
+        <el-button @click="payVisible = false">取消</el-button>
+        <el-button type="primary" :loading="paying" @click="submitPay">确认支付</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="resultVisible" title="缴费成功" width="460px">
+      <div class="result-block">
+        <el-icon class="result-icon"><CircleCheckFilled /></el-icon>
+        <div>
+          <div class="result-title">本次缴费已完成</div>
+          <p class="muted">缴费凭证已生成，可在缴费记录中查看并打印。</p>
+        </div>
+      </div>
+
+      <div v-if="paidResult" class="summary-block">
+        <div class="summary-row">
+          <span>凭证号</span>
+          <strong>{{ paidResult.recordNo || '-' }}</strong>
+        </div>
+        <div class="summary-row">
+          <span>账单号</span>
+          <strong>{{ paidResult.billNo || '-' }}</strong>
+        </div>
+        <div class="summary-row">
+          <span>缴费金额</span>
+          <strong>{{ formatAmount(paidResult.amount) }}</strong>
+        </div>
+        <div class="summary-row">
+          <span>缴费时间</span>
+          <strong>{{ formatDateTime(paidResult.paidAt) }}</strong>
+        </div>
+      </div>
+
+      <template #footer>
+        <el-button @click="resultVisible = false">关闭</el-button>
+        <el-button type="primary" @click="goPayments">查看缴费记录</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { Refresh } from '@element-plus/icons-vue'
+import { pageBills, billSummary, payBill, confirmPayment } from '@/api'
+import { labelOf, tagTypeOf } from '@/utils/dict'
+import { formatDate, formatDateTime } from '@/utils/format'
+
+// 页面内字典：账单状态与费用类型，与后端枚举保持一致
+const billStatusMap = {
+  PENDING: { label: '待缴', type: 'warning' },
+  PAID: { label: '已缴', type: 'success' },
+  CANCELLED: { label: '已取消', type: 'info' }
+}
+
+const feeTypeMap = {
+  RENT: '房租',
+  PROPERTY: '物业费',
+  WATER: '水费',
+  ELECTRIC: '电费',
+  PARKING: '停车费'
+}
+
+const router = useRouter()
+
+const loading = ref(false)
+const bills = ref([])
+const total = ref(0)
+const summary = ref({
+  pendingCount: 0,
+  pendingAmount: 0,
+  overdueCount: 0,
+  overdueAmount: 0,
+  paidCount: 0,
+  paidAmount: 0
+})
+
+const query = reactive({
+  status: '',
+  feeType: '',
+  pageNum: 1,
+  pageSize: 10
+})
+
+const payVisible = ref(false)
+const resultVisible = ref(false)
+const paying = ref(false)
+const currentBill = ref(null)
+const paidResult = ref(null)
+
+const statusOptions = Object.keys(billStatusMap).map((key) => ({
+  value: key,
+  label: billStatusMap[key].label
+}))
+
+const feeTypeOptions = Object.keys(feeTypeMap).map((key) => ({
+  value: key,
+  label: feeTypeMap[key]
+}))
+
+function feeTypeLabel(row) {
+  return row?.feeTypeName || feeTypeMap[row?.feeType] || row?.feeType || '-'
+}
+
+function roomLabel(row) {
+  const label = [row?.buildingName, row?.roomNumber].filter(Boolean).join(' · ')
+  return label || '-'
+}
+
+function formatAmount(value) {
+  const amount = Number(value)
+  return Number.isFinite(amount) ? `¥${amount.toFixed(2)}` : '¥0.00'
+}
+
+async function loadBills() {
+  loading.value = true
+  try {
+    const params = {
+      pageNum: query.pageNum,
+      pageSize: query.pageSize
+    }
+    if (query.status) params.status = query.status
+    if (query.feeType) params.feeType = query.feeType
+
+    const result = await pageBills(params)
+    bills.value = Array.isArray(result?.list) ? result.list : []
+    total.value = Number(result?.total || 0)
+  } catch (e) {
+    bills.value = []
+    total.value = 0
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadSummary() {
+  try {
+    const result = await billSummary()
+    summary.value = {
+      pendingCount: Number(result?.pendingCount || 0),
+      pendingAmount: result?.pendingAmount ?? 0,
+      overdueCount: Number(result?.overdueCount || 0),
+      overdueAmount: result?.overdueAmount ?? 0,
+      paidCount: Number(result?.paidCount || 0),
+      paidAmount: result?.paidAmount ?? 0
+    }
+  } catch (e) {
+    // 请求拦截器已统一提示，概况数据保持默认值
+  }
+}
+
+async function loadAll() {
+  await Promise.all([loadBills(), loadSummary()])
+}
+
+function handleFilterChange() {
+  query.pageNum = 1
+  loadBills()
+}
+
+function handlePageSizeChange() {
+  query.pageNum = 1
+  loadBills()
+}
+
+function handleReset() {
+  query.status = ''
+  query.feeType = ''
+  query.pageNum = 1
+  loadAll()
+}
+
+function goDetail(row) {
+  router.push(`/bills/${row.id}`)
+}
+
+function goPayments() {
+  resultVisible.value = false
+  router.push('/payments')
+}
+
+function openPay(row) {
+  if (row.billStatus !== 'PENDING') {
+    ElMessage.warning('该账单当前不可支付')
+    return
+  }
+  currentBill.value = row
+  payVisible.value = true
+  resultVisible.value = false
+}
+
+async function submitPay() {
+  if (!currentBill.value || paying.value) return
+
+  const bill = currentBill.value
+  if (bill.billStatus !== 'PENDING') {
+    ElMessage.warning('该账单当前不可支付')
+    payVisible.value = false
+    await loadAll()
+    return
+  }
+
+  paying.value = true
+  try {
+    const order = await payBill(bill.id, { requestKey: `pay-${bill.id}-${Date.now()}` })
+    const result = await confirmPayment(order.orderNo)
+
+    paidResult.value = {
+      recordNo: result?.recordNo || '-',
+      billNo: bill.billNo || order?.billNo || '-',
+      amount: result?.amount ?? order?.amount,
+      paidAt: result?.paidAt
+    }
+
+    payVisible.value = false
+    resultVisible.value = true
+    ElMessage.success('缴费成功')
+    await loadAll()
+  } catch (e) {
+    // 业务失败由请求拦截器统一提示
+  } finally {
+    paying.value = false
+  }
+}
+
+onMounted(loadAll)
+</script>
+
+<style scoped>
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.stat-card {
+  display: flex;
+  min-height: 112px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border: 1px solid rgba(229, 234, 243, 0.86);
+  border-radius: var(--card-radius);
+  background: var(--surface-bg);
+  box-shadow: 0 2px 12px rgba(20, 40, 90, 0.045);
+}
+
+.stat-label {
+  color: var(--text-sub);
+  font-size: 13px;
+}
+
+.stat-card strong {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.stat-note {
+  color: var(--text-sub);
+  font-size: 12px;
+}
+
+.stat-danger strong {
+  color: var(--el-color-danger);
+}
+
+.stat-success strong {
+  color: var(--el-color-success);
+}
+
+.stat-muted strong {
+  color: var(--text-main);
+}
+
+.amount {
+  font-weight: 600;
+}
+
+.overdue-tag {
+  margin-left: 6px;
+}
+
+.pay-alert {
+  margin-bottom: 16px;
+}
+
+.summary-block {
+  padding: 14px 16px;
+  border: 1px solid #e6ecf7;
+  border-radius: 10px;
+  background: #f7f9fd;
+}
+
+.summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  color: var(--text-sub);
+  font-size: 13px;
+}
+
+.summary-row strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.summary-amount {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px dashed #dfe6f2;
+}
+
+.summary-amount strong {
+  color: var(--el-color-danger);
+  font-size: 20px;
+}
+
+.result-block {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.result-icon {
+  color: var(--el-color-success);
+  font-size: 34px;
+}
+
+.result-title {
+  margin-bottom: 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.result-block p {
+  margin: 0;
+}
+
+.pager {
+  overflow-x: auto;
+}
+
+@media (max-width: 1100px) {
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .stat-grid {
+    gap: 10px;
+  }
+
+  .stat-card {
+    padding: 14px;
+  }
+}
+</style>
