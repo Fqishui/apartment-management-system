@@ -26,15 +26,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * 管理端：统计报表与导出。
+ * 运营端：统计报表与导出。
  */
 @RestController
-@RequestMapping("/api/admin/statistics")
-public class AdminStatisticsController {
+@RequestMapping("/api/operator/statistics")
+public class OperatorStatisticsController {
 
     private final StatisticsService statisticsService;
 
-    public AdminStatisticsController(StatisticsService statisticsService) {
+    public OperatorStatisticsController(StatisticsService statisticsService) {
         this.statisticsService = statisticsService;
     }
 

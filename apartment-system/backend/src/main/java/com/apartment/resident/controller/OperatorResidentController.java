@@ -14,15 +14,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理端：访客预约与车辆登记的核对处理。
+ * 运营端：访客预约与车辆登记的核对处理。
  */
 @RestController
-@RequestMapping("/api/admin")
-public class AdminResidentController {
+@RequestMapping("/api/operator")
+public class OperatorResidentController {
 
     private final ResidentService residentService;
 
-    public AdminResidentController(ResidentService residentService) {
+    public OperatorResidentController(ResidentService residentService) {
         this.residentService = residentService;
     }
 

@@ -17,16 +17,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理端用户管理：用户审核、启停、删除。
- * /api/admin/** 由拦截器统一校验管理员角色。
+ * 运营端：业主账号与档案的审核、启停与清理。
+ * /api/operator/** 由拦截器统一校验 ADMIN 与 OPERATOR 角色。
  */
 @RestController
-@RequestMapping("/api/admin/users")
-public class AdminUserController {
+@RequestMapping("/api/operator/owners")
+public class OperatorOwnerController {
 
     private final AccountService accountService;
 
-    public AdminUserController(AccountService accountService) {
+    public OperatorOwnerController(AccountService accountService) {
         this.accountService = accountService;
     }
 

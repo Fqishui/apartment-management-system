@@ -59,10 +59,10 @@ class JwtInterceptorTest {
 
     @Test
     void adminPrefixAllowsOnlyAdmin() throws Exception {
-        assertTrue(interceptor.preHandle(request("/api/admin/users", token(BizConst.Role.ADMIN)),
+        assertTrue(interceptor.preHandle(request("/api/admin/accounts", token(BizConst.Role.ADMIN)),
                 new MockHttpServletResponse(), handlerMethod()));
-        assertEquals(ResultCode.FORBIDDEN, deniedRole("/api/admin/users", BizConst.Role.OPERATOR));
-        assertEquals(ResultCode.FORBIDDEN, deniedRole("/api/admin/users", BizConst.Role.OWNER));
+        assertEquals(ResultCode.FORBIDDEN, deniedRole("/api/admin/accounts", BizConst.Role.OPERATOR));
+        assertEquals(ResultCode.FORBIDDEN, deniedRole("/api/admin/accounts", BizConst.Role.OWNER));
     }
 
     @Test

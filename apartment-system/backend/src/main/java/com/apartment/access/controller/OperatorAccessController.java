@@ -20,15 +20,15 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 管理端：门禁区域与授权配置。
+ * 运营端：门禁区域与授权配置。
  */
 @RestController
-@RequestMapping("/api/admin")
-public class AdminAccessController {
+@RequestMapping("/api/operator")
+public class OperatorAccessController {
 
     private final AccessService accessService;
 
-    public AdminAccessController(AccessService accessService) {
+    public OperatorAccessController(AccessService accessService) {
         this.accessService = accessService;
     }
 

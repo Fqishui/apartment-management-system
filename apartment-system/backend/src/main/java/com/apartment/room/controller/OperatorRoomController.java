@@ -22,15 +22,15 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 管理端：楼宇与房间维护。
+ * 运营端：楼宇与房间维护。
  */
 @RestController
-@RequestMapping("/api/admin")
-public class AdminRoomController {
+@RequestMapping("/api/operator")
+public class OperatorRoomController {
 
     private final RoomService roomService;
 
-    public AdminRoomController(RoomService roomService) {
+    public OperatorRoomController(RoomService roomService) {
         this.roomService = roomService;
     }
 

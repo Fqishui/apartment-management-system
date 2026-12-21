@@ -24,17 +24,17 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 管理端：知识库维护与未命中问题处理。
+ * 运营端：知识库维护与未命中问题处理。
  */
 @RestController
-@RequestMapping("/api/admin")
-public class AdminConsultationController {
+@RequestMapping("/api/operator")
+public class OperatorConsultationController {
 
     private final KnowledgeService knowledgeService;
     private final ConsultationService consultationService;
 
-    public AdminConsultationController(KnowledgeService knowledgeService,
-                                       ConsultationService consultationService) {
+    public OperatorConsultationController(KnowledgeService knowledgeService,
+                                          ConsultationService consultationService) {
         this.knowledgeService = knowledgeService;
         this.consultationService = consultationService;
     }

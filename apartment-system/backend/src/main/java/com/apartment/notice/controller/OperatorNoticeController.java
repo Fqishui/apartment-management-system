@@ -18,15 +18,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理端：公告维护与发布。
+ * 运营端：公告维护与发布。
  */
 @RestController
-@RequestMapping("/api/admin/notices")
-public class AdminNoticeController {
+@RequestMapping("/api/operator/notices")
+public class OperatorNoticeController {
 
     private final NoticeService noticeService;
 
-    public AdminNoticeController(NoticeService noticeService) {
+    public OperatorNoticeController(NoticeService noticeService) {
         this.noticeService = noticeService;
     }
 

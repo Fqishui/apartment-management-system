@@ -18,16 +18,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 管理端：申请列表、审批、确认入住、退房办结。
+ * 运营端：申请列表、审批、确认入住、退房办结。
  * 审核与办结分设入口，业主提交后不能一句话直接办结。
  */
 @RestController
-@RequestMapping("/api/admin/applications")
-public class AdminApplicationController {
+@RequestMapping("/api/operator/applications")
+public class OperatorApplicationController {
 
     private final ApplicationService applicationService;
 
-    public AdminApplicationController(ApplicationService applicationService) {
+    public OperatorApplicationController(ApplicationService applicationService) {
         this.applicationService = applicationService;
     }
 
