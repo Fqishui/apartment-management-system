@@ -1,7 +1,8 @@
-﻿# 住宅公寓管理系统 - 后端接口巡检脚本
+﻿# 住宅公寓管理系统 - 后端接口巡检脚本（三平台三角色）
 # 用法（在项目根目录执行）：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File apartment-system\scripts\api-smoke.ps1
 # 说明：后端统一返回 HTTP 200 + body.code，业务结果一律以 code 判定
+#       /api/admin/**  仅 ADMIN；/api/operator/** 允许 ADMIN 与 OPERATOR；/api/owner/** 仅 OWNER
 
 param(
     [string]$BaseUrl = 'http://127.0.0.1:8080'
@@ -107,8 +108,16 @@ Expect '健康检查' $health.code 200
 
 Write-Line ''
 Write-Line '========== 2. 登录与鉴权 =========='
-$admin = Call-Api -Name '管理员登录' -Method 'POST' -Path '/api/auth/login' -Body @{ username = 'admin'; password = '123456'; role = 'ADMIN' }
-Expect '管理员登录' $admin.code 200
+$adminLogin = Call-Api -Name '管理员登录' -Method 'POST' -Path '/api/auth/login' -Body @{ username = 'admin'; password = '123456'; role = 'ADMIN' }
+Expect '管理员登录' $adminLogin.code 200
+Expect '管理员角色识别' $adminLogin.data.role 'ADMIN'
+
+$operatorLogin = Call-Api -Name '运营人员登录' -Method 'POST' -Path '/api/auth/login' -Body @{ username = 'operator01'; password = '123456'; role = 'OPERATOR' }
+Expect '运营人员登录 operator01' $operatorLogin.code 200
+Expect '运营人员角色识别' $operatorLogin.data.role 'OPERATOR'
+
+$operator2Login = Call-Api -Name '运营人员登录' -Method 'POST' -Path '/api/auth/login' -Body @{ username = 'operator02'; password = '123456'; role = 'OPERATOR' }
+Expect '运营人员登录 operator02' $operator2Login.code 200
 
 $owner = Call-Api -Name '业主登录' -Method 'POST' -Path '/api/auth/login' -Body @{ username = 'zhangwei'; password = '123456'; role = 'OWNER' }
 Expect '业主登录 zhangwei' $owner.code 200
@@ -121,23 +130,40 @@ Write-Line ("      token 长度={0}；审核状态={1}" -f $owner.data.token.Len
 $badPassword = Call-Api -Name '错误密码' -Method 'POST' -Path '/api/auth/login' -Body @{ username = 'zhangwei'; password = 'wrong-pwd'; role = 'OWNER' }
 Expect '错误密码被拒绝' $badPassword.code 401
 
-$roleMismatch = Call-Api -Name '角色入口不匹配' -Method 'POST' -Path '/api/auth/login' -Body @{ username = 'zhangwei'; password = '123456'; role = 'ADMIN' }
-Expect '业主走管理端入口被拒绝' $roleMismatch.code 403
+$ownerToAdminEntry = Call-Api -Name '业主走管理端入口' -Method 'POST' -Path '/api/auth/login' -Body @{ username = 'zhangwei'; password = '123456'; role = 'ADMIN' }
+Expect '业主走管理端入口被拒绝' $ownerToAdminEntry.code 403
+
+$operatorToOwnerEntry = Call-Api -Name '运营人员走业主端入口' -Method 'POST' -Path '/api/auth/login' -Body @{ username = 'operator01'; password = '123456'; role = 'OWNER' }
+Expect '运营人员走业主端入口被拒绝' $operatorToOwnerEntry.code 403
+
+$adminToOperatorEntry = Call-Api -Name '管理员走物业端入口' -Method 'POST' -Path '/api/auth/login' -Body @{ username = 'admin'; password = '123456'; role = 'OPERATOR' }
+Expect '管理员走物业端入口被拒绝' $adminToOperatorEntry.code 403
 
 $noToken = Call-Api -Name '无令牌访问' -Method 'GET' -Path '/api/owner/profile'
 Expect '无令牌返回 401' $noToken.code 401
 
-$adminToken = $admin.data.token
-$ownerToken = $owner.data.token
-
-$ownerToAdmin = Call-Api -Name '业主令牌访问管理端' -Method 'GET' -Path '/api/admin/users?pageNum=1&pageSize=5' -Token $ownerToken
-Expect '业主令牌访问管理端返回 403' $ownerToAdmin.code 403
-
 $fakeToken = Call-Api -Name '伪造令牌' -Method 'GET' -Path '/api/owner/profile' -Token 'invalid.token.value'
 Expect '伪造令牌返回 401' $fakeToken.code 401
 
+$adminToken = $adminLogin.data.token
+$operatorToken = $operatorLogin.data.token
+$ownerToken = $owner.data.token
+
 Write-Line ''
-Write-Line '========== 3. 业主端接口 =========='
+Write-Line '========== 3. 三角色权限矩阵 =========='
+Expect '业主访问管理端接口 403' (Call-Api -Name '业主访问管理端' -Method 'GET' -Path '/api/admin/overview' -Token $ownerToken).code 403
+Expect '业主访问物业端接口 403' (Call-Api -Name '业主访问物业端' -Method 'GET' -Path '/api/operator/rooms?pageNum=1&pageSize=5' -Token $ownerToken).code 403
+
+Expect '运营人员访问管理端接口 403' (Call-Api -Name '运营访问管理端' -Method 'GET' -Path '/api/admin/overview' -Token $operatorToken).code 403
+Expect '运营人员访问物业端接口 200' (Call-Api -Name '运营访问物业端' -Method 'GET' -Path '/api/operator/rooms?pageNum=1&pageSize=5' -Token $operatorToken).code 200
+Expect '运营人员访问业主端接口 403' (Call-Api -Name '运营访问业主端' -Method 'GET' -Path '/api/owner/profile' -Token $operatorToken).code 403
+
+Expect '管理员访问管理端接口 200' (Call-Api -Name '管理员访问管理端' -Method 'GET' -Path '/api/admin/overview' -Token $adminToken).code 200
+Expect '管理员访问物业端接口 200' (Call-Api -Name '管理员访问物业端' -Method 'GET' -Path '/api/operator/rooms?pageNum=1&pageSize=5' -Token $adminToken).code 200
+Expect '管理员访问业主端接口 403' (Call-Api -Name '管理员访问业主端' -Method 'GET' -Path '/api/owner/profile' -Token $adminToken).code 403
+
+Write-Line ''
+Write-Line '========== 4. 业主端接口 =========='
 $profile = Call-Api -Name '个人资料' -Method 'GET' -Path '/api/owner/profile' -Token $ownerToken
 Expect '个人资料' $profile.code 200
 Expect '中文响应解码正确' $profile.data.displayName '张伟'
@@ -160,6 +186,7 @@ Expect '公告详情' (Call-Api -Name '公告详情' -Method 'GET' -Path "/api/o
 Expect '访客列表' (Call-Api -Name '访客列表' -Method 'GET' -Path '/api/owner/visitors' -Token $ownerToken).code 200
 Expect '车辆列表' (Call-Api -Name '车辆列表' -Method 'GET' -Path '/api/owner/vehicles' -Token $ownerToken).code 200
 Expect '咨询会话列表' (Call-Api -Name '咨询会话' -Method 'GET' -Path '/api/owner/consultation/sessions' -Token $ownerToken).code 200
+Expect '智能推荐选项' (Call-Api -Name '推荐选项' -Method 'GET' -Path '/api/owner/recommendations/options' -Token $ownerToken).code 200
 
 $ask = Call-Api -Name '智能咨询提问' -Method 'POST' -Path '/api/owner/consultation/ask' -Token $ownerToken -Body @{ question = '如何提交入住申请？' }
 Expect '咨询命中知识库' $ask.data.matched $true
@@ -174,30 +201,43 @@ Expect '申请进度' (Call-Api -Name '申请进度' -Method 'GET' -Path "/api/o
 Expect '他人申请不可见' (Call-Api -Name '越权查看申请' -Method 'GET' -Path "/api/owner/applications/$appId/progress" -Token $lina.data.token).code @(403, 404)
 
 Write-Line ''
-Write-Line '========== 4. 管理端接口 =========='
-Expect '账号列表' (Call-Api -Name '账号列表' -Method 'GET' -Path '/api/admin/users?pageNum=1&pageSize=5' -Token $adminToken).code 200
-Expect '楼宇列表' (Call-Api -Name '管理端楼宇' -Method 'GET' -Path '/api/admin/buildings' -Token $adminToken).code 200
-Expect '房间列表' (Call-Api -Name '管理端房间' -Method 'GET' -Path '/api/admin/rooms?pageNum=1&pageSize=5' -Token $adminToken).code 200
-Expect '申请列表' (Call-Api -Name '管理端申请' -Method 'GET' -Path '/api/admin/applications?pageNum=1&pageSize=5' -Token $adminToken).code 200
-Expect '门禁区域' (Call-Api -Name '门禁区域' -Method 'GET' -Path '/api/admin/access-areas' -Token $adminToken).code 200
-Expect '门禁权限' (Call-Api -Name '门禁权限' -Method 'GET' -Path '/api/admin/permissions?pageNum=1&pageSize=5' -Token $adminToken).code 200
-Expect '公告列表' (Call-Api -Name '管理端公告' -Method 'GET' -Path '/api/admin/notices?pageNum=1&pageSize=5' -Token $adminToken).code 200
-Expect '访客列表' (Call-Api -Name '管理端访客' -Method 'GET' -Path '/api/admin/visitors?pageNum=1&pageSize=5' -Token $adminToken).code 200
-Expect '车辆列表' (Call-Api -Name '管理端车辆' -Method 'GET' -Path '/api/admin/vehicles?pageNum=1&pageSize=5' -Token $adminToken).code 200
-Expect '知识分类' (Call-Api -Name '知识分类' -Method 'GET' -Path '/api/admin/knowledge-categories' -Token $adminToken).code 200
-Expect '知识条目' (Call-Api -Name '知识条目' -Method 'GET' -Path '/api/admin/knowledge?pageNum=1&pageSize=5' -Token $adminToken).code 200
-Expect '未命中问题' (Call-Api -Name '未命中问题' -Method 'GET' -Path '/api/admin/dialogues/unmatched?pageNum=1&pageSize=5' -Token $adminToken).code 200
+Write-Line '========== 5. 物业运营端接口 =========='
+Expect '业主账号列表' (Call-Api -Name '业主账号列表' -Method 'GET' -Path '/api/operator/owners?pageNum=1&pageSize=5' -Token $operatorToken).code 200
+Expect '楼宇列表' (Call-Api -Name '运营端楼宇' -Method 'GET' -Path '/api/operator/buildings' -Token $operatorToken).code 200
+Expect '房间列表' (Call-Api -Name '运营端房间' -Method 'GET' -Path '/api/operator/rooms?pageNum=1&pageSize=5' -Token $operatorToken).code 200
+Expect '申请列表' (Call-Api -Name '运营端申请' -Method 'GET' -Path '/api/operator/applications?pageNum=1&pageSize=5' -Token $operatorToken).code 200
+Expect '入住申请筛选' (Call-Api -Name '入住申请筛选' -Method 'GET' -Path '/api/operator/applications?applicationType=CHECK_IN&pageNum=1&pageSize=5' -Token $operatorToken).code 200
+Expect '退房申请筛选' (Call-Api -Name '退房申请筛选' -Method 'GET' -Path '/api/operator/applications?applicationType=CHECK_OUT&pageNum=1&pageSize=5' -Token $operatorToken).code 200
+Expect '门禁区域' (Call-Api -Name '运营端门禁区域' -Method 'GET' -Path '/api/operator/access-areas' -Token $operatorToken).code 200
+Expect '门禁权限' (Call-Api -Name '运营端门禁权限' -Method 'GET' -Path '/api/operator/permissions?pageNum=1&pageSize=5' -Token $operatorToken).code 200
+Expect '公告列表' (Call-Api -Name '运营端公告' -Method 'GET' -Path '/api/operator/notices?pageNum=1&pageSize=5' -Token $operatorToken).code 200
+Expect '访客列表' (Call-Api -Name '运营端访客' -Method 'GET' -Path '/api/operator/visitors?pageNum=1&pageSize=5' -Token $operatorToken).code 200
+Expect '车辆列表' (Call-Api -Name '运营端车辆' -Method 'GET' -Path '/api/operator/vehicles?pageNum=1&pageSize=5' -Token $operatorToken).code 200
+Expect '知识分类' (Call-Api -Name '运营端知识分类' -Method 'GET' -Path '/api/operator/knowledge-categories' -Token $operatorToken).code 200
+Expect '知识条目' (Call-Api -Name '运营端知识条目' -Method 'GET' -Path '/api/operator/knowledge?pageNum=1&pageSize=5' -Token $operatorToken).code 200
+Expect '未命中问题' (Call-Api -Name '运营端未命中问题' -Method 'GET' -Path '/api/operator/dialogues/unmatched?pageNum=1&pageSize=5' -Token $operatorToken).code 200
 
-$overview = Call-Api -Name '统计概况' -Method 'GET' -Path '/api/admin/statistics/overview' -Token $adminToken
-Expect '统计概况' $overview.code 200
+$overview = Call-Api -Name '运营统计概况' -Method 'GET' -Path '/api/operator/statistics/overview?startDate=2026-01-01&endDate=2026-12-31' -Token $operatorToken
+Expect '运营统计概况' $overview.code 200
 Write-Line ("      房间总数={0}；已入住={1}；入住率={2}" -f $overview.data.totalRooms, $overview.data.occupiedRooms, $overview.data.occupancyRate)
 
-Expect '楼宇入住统计' (Call-Api -Name '楼宇入住统计' -Method 'GET' -Path '/api/admin/statistics/buildings' -Token $adminToken).code 200
-Expect '申请趋势' (Call-Api -Name '申请趋势' -Method 'GET' -Path '/api/admin/statistics/trend?startDate=2026-01-01&endDate=2026-12-31' -Token $adminToken).code 200
-Expect '导出记录' (Call-Api -Name '导出记录' -Method 'GET' -Path '/api/admin/statistics/exports?pageNum=1&pageSize=5' -Token $adminToken).code 200
+Expect '楼宇入住统计' (Call-Api -Name '运营端楼宇统计' -Method 'GET' -Path '/api/operator/statistics/buildings' -Token $operatorToken).code 200
+Expect '申请趋势' (Call-Api -Name '运营端申请趋势' -Method 'GET' -Path '/api/operator/statistics/trend?startDate=2026-01-01&endDate=2026-12-31' -Token $operatorToken).code 200
+Expect '导出记录' (Call-Api -Name '运营端导出记录' -Method 'GET' -Path '/api/operator/statistics/exports?pageNum=1&pageSize=5' -Token $operatorToken).code 200
 
 Write-Line ''
-Write-Line '========== 5. 异常分支 =========='
+Write-Line '========== 6. 管理端专属接口 =========='
+$adminOverview = Call-Api -Name '系统概览' -Method 'GET' -Path '/api/admin/overview' -Token $adminToken
+Expect '系统概览' $adminOverview.code 200
+Write-Line ("      管理员={0}；运营人员={1}；业主={2}；待审业主={3}" -f $adminOverview.data.admins, $adminOverview.data.operators, $adminOverview.data.owners, $adminOverview.data.pendingOwners)
+
+Expect '账号列表' (Call-Api -Name '账号列表' -Method 'GET' -Path '/api/admin/accounts?pageNum=1&pageSize=10' -Token $adminToken).code 200
+Expect '运营人员筛选' (Call-Api -Name '运营人员筛选' -Method 'GET' -Path '/api/admin/accounts?role=OPERATOR&pageNum=1&pageSize=10' -Token $adminToken).code 200
+Expect '登录日志' (Call-Api -Name '登录日志' -Method 'GET' -Path '/api/admin/logs/login?pageNum=1&pageSize=5' -Token $adminToken).code 200
+Expect '操作日志' (Call-Api -Name '操作日志' -Method 'GET' -Path '/api/admin/logs/operation?pageNum=1&pageSize=5' -Token $adminToken).code 200
+
+Write-Line ''
+Write-Line '========== 7. 异常分支 =========='
 Expect '不存在的公告返回 404' (Call-Api -Name '不存在公告' -Method 'GET' -Path '/api/owner/notices/999999' -Token $ownerToken).code 404
 Expect '缺少房间号校验 400' (Call-Api -Name '缺房间号' -Method 'POST' -Path '/api/owner/applications/check-in' -Token $ownerToken -Body @{ remark = '缺参数'; requestKey = 'smoke-missing-room' }).code 400
 Expect '缺少请求标识校验 400' (Call-Api -Name '缺 requestKey' -Method 'POST' -Path '/api/owner/applications/check-in' -Token $ownerToken -Body @{ roomId = 2 }).code 400
