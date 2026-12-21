@@ -114,14 +114,16 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Refresh, ArrowRight, User, Tickets, Key, Lock } from '@element-plus/icons-vue'
+import { Refresh, ArrowRight, User, Tickets, Key, Lock, Wallet, Warning } from '@element-plus/icons-vue'
 import StatCard from '@/components/StatCard.vue'
 import {
   pageUsers,
   pageApplications,
   listPermissions,
   pageNotices,
-  statOverview
+  statOverview,
+  pageOperatorRefunds,
+  pageOperatorBills
 } from '@/api'
 import { defaultRange } from '@/utils/date'
 import { noticeStatusMap, applicationStatusMap, applicationTypeMap, labelOf, tagTypeOf } from '@/utils/dict'
@@ -134,17 +136,22 @@ const todo = reactive({
   pendingOwners: 0,
   pendingApplications: 0,
   pendingCheckIns: 0,
-  pendingPermissions: 0
+  pendingPermissions: 0,
+  // 收费相关待办
+  pendingRefunds: 0,
+  overdueBills: 0
 })
 const applications = ref([])
 const notices = ref([])
 
-// 四项日常待办，点击直接进入对应办理页面
+// 日常待办，点击直接进入对应办理页面；后两项为收费相关待办，统一进入收费业务页
 const todos = [
   { key: 'pendingOwners', label: '待审业主', path: '/owners', icon: User, tone: 'blue' },
   { key: 'pendingApplications', label: '待审批申请', path: '/checkin', icon: Tickets, tone: 'orange' },
   { key: 'pendingCheckIns', label: '待确认入住', path: '/checkin', icon: Key, tone: 'green' },
-  { key: 'pendingPermissions', label: '待配置门禁', path: '/access', icon: Lock, tone: 'purple' }
+  { key: 'pendingPermissions', label: '待配置门禁', path: '/access', icon: Lock, tone: 'purple' },
+  { key: 'pendingRefunds', label: '待审批退费', path: '/finance', icon: Wallet, tone: 'teal' },
+  { key: 'overdueBills', label: '逾期账单', path: '/finance', icon: Warning, tone: 'red' }
 ]
 
 const total = computed(() => Number(room.totalRooms) || 0)
@@ -160,28 +167,53 @@ const occupiedPercent = computed(() => percent(room.occupiedRooms))
 const vacantPercent = computed(() => percent(room.vacantRooms))
 const disabledPercent = computed(() => percent(room.disabledRooms))
 
+// 从 allSettled 结果中取成功值，失败时返回空值，保证单个接口异常不影响其余待办
+function settledValue(result) {
+  return result && result.status === 'fulfilled' ? result.value : null
+}
+
 async function loadAll() {
   loading.value = true
   try {
-    const [pendingUsers, submitted, approvedCheckIn, pendingPermissions, roomStat, appPage, noticePage] =
-      await Promise.all([
-        pageUsers({ auditStatus: 'PENDING', pageNum: 1, pageSize: 1 }),
-        pageApplications({ applicationStatus: 'SUBMITTED', pageNum: 1, pageSize: 1 }),
-        pageApplications({ applicationStatus: 'APPROVED', applicationType: 'CHECK_IN', pageNum: 1, pageSize: 1 }),
-        listPermissions({ permissionStatus: 'PENDING' }),
-        statOverview(defaultRange()),
-        pageApplications({ pageNum: 1, pageSize: 6 }),
-        pageNotices({ pageNum: 1, pageSize: 5 })
-      ])
-    todo.pendingOwners = pendingUsers?.total || 0
-    todo.pendingApplications = submitted?.total || 0
-    todo.pendingCheckIns = approvedCheckIn?.total || 0
-    todo.pendingPermissions = Array.isArray(pendingPermissions) ? pendingPermissions.length : 0
-    Object.assign(room, roomStat || {})
-    applications.value = appPage?.list || []
-    notices.value = noticePage?.list || []
-  } catch (e) {
-    // 请求层已统一提示
+    const [
+      pendingUsers,
+      submitted,
+      approvedCheckIn,
+      pendingPermissions,
+      roomStat,
+      appPage,
+      noticePage,
+      pendingRefunds,
+      pendingBills
+    ] = await Promise.allSettled([
+      pageUsers({ auditStatus: 'PENDING', pageNum: 1, pageSize: 1 }),
+      pageApplications({ applicationStatus: 'SUBMITTED', pageNum: 1, pageSize: 1 }),
+      pageApplications({ applicationStatus: 'APPROVED', applicationType: 'CHECK_IN', pageNum: 1, pageSize: 1 }),
+      listPermissions({ permissionStatus: 'PENDING' }),
+      statOverview(defaultRange()),
+      pageApplications({ pageNum: 1, pageSize: 6 }),
+      pageNotices({ pageNum: 1, pageSize: 5 }),
+      // 收费相关待办：待审批退费取总数
+      pageOperatorRefunds({ status: 'PENDING', pageNum: 1, pageSize: 1 }),
+      // 收费相关待办：逾期账单后端无 overdue 过滤参数，取一页待缴账单后前端计数
+      pageOperatorBills({ status: 'PENDING', pageNum: 1, pageSize: 200 })
+    ])
+    const usersPage = settledValue(pendingUsers)
+    const submittedPage = settledValue(submitted)
+    const checkInPage = settledValue(approvedCheckIn)
+    const permissionList = settledValue(pendingPermissions)
+    const refundPage = settledValue(pendingRefunds)
+    const billPage = settledValue(pendingBills)
+    const billList = (billPage && billPage.list) || []
+    todo.pendingOwners = usersPage?.total || 0
+    todo.pendingApplications = submittedPage?.total || 0
+    todo.pendingCheckIns = checkInPage?.total || 0
+    todo.pendingPermissions = Array.isArray(permissionList) ? permissionList.length : 0
+    todo.pendingRefunds = refundPage?.total || 0
+    todo.overdueBills = billList.filter((item) => item.overdue === true).length
+    Object.assign(room, settledValue(roomStat) || {})
+    applications.value = settledValue(appPage)?.list || []
+    notices.value = settledValue(noticePage)?.list || []
   } finally {
     loading.value = false
   }
@@ -191,9 +223,10 @@ onMounted(loadAll)
 </script>
 
 <style scoped>
+/* 六项待办：3 列 × 2 行自适应排布 */
 .todo-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 16px;
   margin-bottom: 16px;
 }
@@ -243,6 +276,17 @@ onMounted(loadAll)
 .todo-icon.purple {
   color: #7059d8;
   background: #f0ecff;
+}
+
+/* 收费相关待办补充两种色调，延续现有图标风格 */
+.todo-icon.teal {
+  color: #0f8fa8;
+  background: #e7f6f9;
+}
+
+.todo-icon.red {
+  color: #d64545;
+  background: #fdeeee;
 }
 
 .todo-body {

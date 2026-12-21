@@ -39,7 +39,9 @@ apartment-system/
 ├─ frontend-property/       # 物业服务端（5176）
 ├─ frontend-owner/          # 业主 PC 端（5175）
 ├─ frontend-mobile/         # 业主手机端（H5，5174）
-├─ scripts/api-smoke.ps1    # 三平台三角色接口巡检脚本
+├─ scripts/
+│  ├─ api-smoke.ps1         # 三平台三角色接口巡检脚本
+│  └─ finance-smoke.ps1     # 收费与退款接口巡检脚本
 └─ sql/                     # 数据库脚本（01~05 按顺序执行）
 ```
 
@@ -53,6 +55,7 @@ sql/02_seed.sql          # 基础演示数据（账号、楼宇房间、公告�
 sql/03_seed_extra.sql    # 补充演示数据（咨询记录、访客车辆等）
 sql/04_seed_realistic.sql# 更贴近真实的演示数据
 sql/05_finance.sql       # 收费模块：room 增加 area/monthly_rent，新建收费相关表与种子数据
+sql/06_refund.sql        # 退款模块：退款申请/流水表，账单状态扩展 REFUNDING/REFUNDED
 ```
 
 连接配置位于 `backend/src/main/resources/application.yml`，默认读取环境变量 `MYSQL_USER`、`MYSQL_PASSWORD`，缺省为本机开发环境账号。
@@ -129,6 +132,7 @@ npm run dev:h5     # 默认 5173，被占用时自动顺延到 5174
 
 - `room` 增加 `area`（建筑面积，㎡）、`monthly_rent`（月租金）两列
 - 新增 4 张表：`fee_rule`（收费标准）、`bill`（账单）、`payment_order`（支付订单）、`payment_record`（缴费流水）
+- 新增退款 2 张表：`refund_request`（退款申请）、`refund_record`（退款流水，只增不改）
 - 账单设唯一约束 `(room_id, fee_type, period)`，保证同房间、同费用类型、同所属期不重复开单
 
 ### 计费口径
@@ -149,19 +153,27 @@ npm run dev:h5     # 默认 5173，被占用时自动顺延到 5174
 3. 业主在「缴费中心」查看账单，点击缴费后创建订单并确认支付，生成缴费凭证与流水
 4. 物业可作废待缴账单、登记线下收款；管理员只读查看应收、实收、逾期等汇总
 
-账单状态：`PENDING` 待缴、`PAID` 已缴清、`CANCELLED` 已取消；逾期由 `due_date` 与当前日期动态判断，不落库、不计滞纳金。
+账单状态：`PENDING` 待缴、`PAID` 已缴清、`REFUNDING` 退款审核中、`REFUNDED` 已退款、`CANCELLED` 已取消；逾期由 `due_date` 与当前日期动态判断，不落库、不计滞纳金。
 
 ### 接口
 
 | 前缀 | 允许角色 | 内容 |
 | --- | --- | --- |
-| `/api/owner/bills`、`/api/owner/payments` | OWNER | 账单列表/详情/汇总、下单、确认支付、缴费流水与凭证 |
-| `/api/operator/fee-rules`、`/api/operator/bills`、`/api/operator/payments` | ADMIN、OPERATOR | 收费标准维护、批量生成、手工补单、作废、线下收款、流水查询 |
-| `/api/admin/finance/**` | ADMIN | 财务总览、账单查询、流水查询（只读） |
+| `/api/owner/bills`、`/api/owner/payments`、`/api/owner/refunds` | OWNER | 账单列表/详情/汇总、下单、确认支付、缴费流水与凭证、退款申请与记录 |
+| `/api/operator/fee-rules`、`/api/operator/bills`、`/api/operator/payments`、`/api/operator/refunds` | ADMIN、OPERATOR | 收费标准维护、批量生成、手工补单、作废、线下收款、流水查询、退费审批 |
+| `/api/admin/finance/**` | ADMIN | 财务总览、账单查询、流水查询、退款查询（只读） |
 
 ### 模拟支付说明
 
 不接入任何真实支付渠道。确认支付时在事务内将订单与账单置为已缴并写入缴费流水；通过 `request_key` 唯一约束与「仅更新待缴状态」的条件更新双重防护，避免重复支付。业主端页面与确认弹窗均明确标注「模拟支付，不会发起真实扣款」。
+
+### 退款（退费）
+
+- 仅 `PAID` 账单可整单退款，不支持部分退款；同一账单同时只允许一条待审批申请
+- 流转：`PAID` → 业主申请 → `REFUNDING` → 物业审批通过 → `REFUNDED`；驳回则回到 `PAID`，可再次申请
+- 审批在事务内完成：申请置 `APPROVED`、账单置 `REFUNDED` 并写 `refunded_at`、写入 `refund_record`（退款凭证号 `RF...`）
+- 审批使用条件更新（`PENDING` / `REFUNDING`），并发请求只会成功一次；原 `payment_order`、`payment_record` 永久保留，不删除历史
+- 财务口径：`totalReceived` 只统计 `PAID`，`refundedAmount` / `refundedCount` 单独统计退款金额与笔数
 
 ## 九、接口巡检
 
@@ -173,8 +185,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File apartment-system\scripts\api
 
 脚本输出每项 `PASS/FAIL` 与汇总结果，存在失败项时以非 0 退出码结束。
 
+收费模块巡检（权限矩阵、业主越权、批量生成幂等、重复与并发支付、作废保护、退款申请/驳回/并发审批、财务汇总自洽）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File apartment-system\scripts\finance-smoke.ps1
+```
+
+收费巡检会在库中留下少量测试账单与退款记录，脚本末尾会打印对应的清理 SQL。
+
 ## 十、其他说明
 
 - 运行期生成文件（导出报表、入住凭证等）位于 `backend/data/files`，已在 `.gitignore` 中排除。
 - 三个 Web 工程使用独立端口与独立本地存储键，可在同一浏览器同时登录不同角色。
-- 收费业务为模拟支付实现，金额与账单仅用于演示；押金结算、欠费滞纳金等未纳入本期范围。
+- 收费业务为模拟支付实现，金额与账单仅用于演示；押金结算、欠费滞纳金、真实支付渠道与退款撤销等未纳入本期范围。
