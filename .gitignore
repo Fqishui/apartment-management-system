@@ -3,6 +3,7 @@ node_modules/
 dist/
 target/
 *.class
+.vite/
 
 # 本地环境与日志
 .env
