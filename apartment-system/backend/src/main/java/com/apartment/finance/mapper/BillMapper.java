@@ -11,6 +11,7 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -42,11 +43,31 @@ public interface BillMapper {
 
     /**
      * 作废账单：仅待缴可作废，作废原因追加到备注，保留原有备注内容。
+     * 已缴与已退款的账单不会被命中，因此退款完成后的账单不可能被作废。
      */
     @Update("UPDATE bill SET bill_status = 'CANCELLED', "
             + "remark = LEFT(CONCAT(IFNULL(CONCAT(remark, '；'), ''), '作废原因：', #{remark}), 255) "
             + "WHERE id = #{id} AND bill_status = 'PENDING'")
     int cancel(@Param("id") Long id, @Param("remark") String remark);
+
+    /**
+     * 申请退款：仅已缴清账单可置为退款中，受影响行数为 0 说明状态已变更或已有退款在途。
+     */
+    @Update("UPDATE bill SET bill_status = 'REFUNDING' WHERE id = #{id} AND bill_status = 'PAID'")
+    int markRefunding(@Param("id") Long id);
+
+    /**
+     * 退款完成：退款中 -> 已退款（终态），同时记录退款时间。
+     */
+    @Update("UPDATE bill SET bill_status = 'REFUNDED', refunded_at = #{refundedAt} "
+            + "WHERE id = #{id} AND bill_status = 'REFUNDING'")
+    int markRefunded(@Param("id") Long id, @Param("refundedAt") LocalDateTime refundedAt);
+
+    /**
+     * 驳回退款：退款中 -> 已缴清，账单重新回到 PAID，可以再次申请退款。
+     */
+    @Update("UPDATE bill SET bill_status = 'PAID' WHERE id = #{id} AND bill_status = 'REFUNDING'")
+    int markPaidBack(@Param("id") Long id);
 
     // ------------------------------------------------------------------
     // 业主端
@@ -54,7 +75,7 @@ public interface BillMapper {
     @Select("<script>"
             + "SELECT b.id, b.bill_no, b.fee_type, b.period, b.amount, b.due_date, b.bill_status, "
             + "       CASE WHEN b.bill_status = 'PENDING' AND b.due_date &lt; CURDATE() THEN 1 ELSE 0 END AS overdue, "
-            + "       b.room_id, bld.building_name, r.room_number "
+            + "       b.room_id, bld.building_name, r.room_number, b.refunded_at "
             + "FROM bill b "
             + "JOIN room r ON r.id = b.room_id "
             + "JOIN building bld ON bld.id = r.building_id "
@@ -83,7 +104,7 @@ public interface BillMapper {
             + "       b.due_date, b.bill_status, "
             + "       CASE WHEN b.bill_status = 'PENDING' AND b.due_date < CURDATE() THEN 1 ELSE 0 END AS overdue, "
             + "       b.room_id, b.stay_id, b.fee_rule_id, bld.building_name, r.room_number, "
-            + "       b.source, b.remark, b.paid_at, b.created_at "
+            + "       b.source, b.remark, b.paid_at, b.refunded_at, b.created_at "
             + "FROM bill b "
             + "JOIN room r ON r.id = b.room_id "
             + "JOIN building bld ON bld.id = r.building_id "
@@ -110,7 +131,7 @@ public interface BillMapper {
             + "SELECT b.id, b.bill_no, b.owner_id, sa.display_name AS owner_name, b.fee_type, b.period, b.amount, "
             + "       b.due_date, b.bill_status, "
             + "       CASE WHEN b.bill_status = 'PENDING' AND b.due_date &lt; CURDATE() THEN 1 ELSE 0 END AS overdue, "
-            + "       b.room_id, bld.building_name, r.room_number, b.source, b.paid_at, b.created_at "
+            + "       b.room_id, bld.building_name, r.room_number, b.source, b.paid_at, b.refunded_at, b.created_at "
             + "FROM bill b "
             + "JOIN room r ON r.id = b.room_id "
             + "JOIN building bld ON bld.id = r.building_id "
@@ -152,7 +173,10 @@ public interface BillMapper {
                        @Param("feeType") String feeType,
                        @Param("period") String period);
 
-    /** 管理端收费概况：总应收 / 实收 / 待缴 / 逾期 / 本月实收 */
+    /**
+     * 管理端收费概况：总应收 / 实收 / 待缴 / 逾期 / 本月实收 / 已退款。
+     * 实收只统计 PAID，退款中与已退款的账单不计入实收。
+     */
     @Select("SELECT IFNULL(SUM(CASE WHEN bill_status <> 'CANCELLED' THEN amount ELSE 0 END), 0) AS total_receivable, "
             + "       IFNULL(SUM(CASE WHEN bill_status = 'PAID' THEN amount ELSE 0 END), 0) AS total_received, "
             + "       IFNULL(SUM(bill_status = 'PENDING'), 0) AS pending_count, "
@@ -162,7 +186,9 @@ public interface BillMapper {
             + "              AS overdue_amount, "
             + "       IFNULL(SUM(CASE WHEN bill_status = 'PAID' "
             + "                       AND paid_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN amount ELSE 0 END), 0) "
-            + "              AS month_received "
+            + "              AS month_received, "
+            + "       IFNULL(SUM(CASE WHEN bill_status = 'REFUNDED' THEN amount ELSE 0 END), 0) AS refunded_amount, "
+            + "       IFNULL(SUM(bill_status = 'REFUNDED'), 0) AS refunded_count "
             + "FROM bill")
     FinanceOverviewVO adminOverview();
 

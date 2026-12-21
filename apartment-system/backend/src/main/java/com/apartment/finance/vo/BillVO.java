@@ -28,7 +28,7 @@ public class BillVO {
     private BigDecimal amount;
     private LocalDate dueDate;
 
-    /** PENDING / PAID / CANCELLED */
+    /** PENDING / PAID / REFUNDING / REFUNDED / CANCELLED */
     private String billStatus;
 
     /** 待缴且已过截止日期 */
@@ -45,5 +45,7 @@ public class BillVO {
 
     private String remark;
     private LocalDateTime paidAt;
+    /** 退款完成时间，未退款为空 */
+    private LocalDateTime refundedAt;
     private LocalDateTime createdAt;
 }

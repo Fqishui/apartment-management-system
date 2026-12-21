@@ -4,7 +4,7 @@
       <div>
         <h2 class="page-title">财务监管</h2>
         <p class="page-desc">
-          管理员只读监管，不直接开单：账单由公寓运营人员生成与收款，本页仅汇总应收、实收、待缴与逾期情况并查询明细
+          管理员只读监管，不直接开单：账单由公寓运营人员生成与收款，本页仅汇总应收、实收、待缴、逾期与退款情况并查询明细
         </p>
       </div>
       <el-button :icon="Refresh" :loading="overviewLoading" @click="loadAll">刷新</el-button>
@@ -43,6 +43,13 @@
         :value="money(overview.monthReceived)"
         icon="TrendCharts"
         hint="按缴费时间统计当月"
+      />
+      <StatCard
+        label="已退款金额"
+        :value="money(overview.refundedAmount)"
+        icon="RefreshLeft"
+        tone="orange"
+        :hint="`已退款 ${overview.refundedCount || 0} 笔`"
       />
     </div>
 
@@ -192,6 +199,80 @@
             />
           </div>
         </el-tab-pane>
+
+        <el-tab-pane label="退款查询" name="refund">
+          <div class="toolbar">
+            <el-input
+              v-model="refundQuery.keyword"
+              placeholder="申请单号 / 账单号 / 业主 / 房号"
+              clearable
+              style="width: 240px"
+              @keyup.enter="searchRefund"
+              @clear="searchRefund"
+            />
+            <el-select v-model="refundQuery.status" placeholder="退款状态" clearable style="width: 130px" @change="searchRefund">
+              <el-option v-for="item in refundStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+            <el-button type="primary" :icon="Search" @click="searchRefund">查询</el-button>
+            <el-button :icon="RefreshLeft" @click="resetRefund">重置</el-button>
+            <div class="spacer"></div>
+            <span class="muted">共 {{ refundTotal }} 条退款记录</span>
+          </div>
+
+          <el-table v-loading="refundLoading" :data="refunds" stripe>
+            <el-table-column label="申请单号" min-width="170" prop="requestNo" />
+            <el-table-column label="账单号" min-width="160" prop="billNo" />
+            <el-table-column label="业主" width="120">
+              <template #default="{ row }">{{ row.ownerName || '-' }}</template>
+            </el-table-column>
+            <el-table-column label="房源" min-width="150">
+              <template #default="{ row }">{{ row.buildingName }} · {{ row.roomNumber }}</template>
+            </el-table-column>
+            <el-table-column label="类型" width="110">
+              <template #default="{ row }">
+                <el-tag :type="tagTypeOf(feeTypeMap, row.feeType)" effect="plain" size="small">
+                  {{ row.feeTypeName || labelOf(feeTypeMap, row.feeType) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="所属期" width="110" prop="period" />
+            <el-table-column label="金额" width="130" align="right">
+              <template #default="{ row }">{{ money(row.amount) }}</template>
+            </el-table-column>
+            <el-table-column label="状态" width="110">
+              <template #default="{ row }">
+                <el-tag :type="tagTypeOf(refundStatusMap, row.requestStatus)" effect="light" size="small">
+                  {{ labelOf(refundStatusMap, row.requestStatus) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="申请时间" width="170">
+              <template #default="{ row }">{{ formatTime(row.appliedAt) }}</template>
+            </el-table-column>
+            <el-table-column label="审批意见" min-width="160">
+              <template #default="{ row }">{{ row.auditRemark || '-' }}</template>
+            </el-table-column>
+            <el-table-column label="退款凭证号" min-width="170">
+              <template #default="{ row }">{{ row.refundNo || '-' }}</template>
+            </el-table-column>
+            <template #empty>
+              <el-empty description="暂无退款记录" />
+            </template>
+          </el-table>
+
+          <div class="pager">
+            <el-pagination
+              v-model:current-page="refundQuery.pageNum"
+              v-model:page-size="refundQuery.pageSize"
+              :total="refundTotal"
+              :page-sizes="[10, 20, 50]"
+              layout="total, sizes, prev, pager, next"
+              background
+              @current-change="loadRefunds"
+              @size-change="searchRefund"
+            />
+          </div>
+        </el-tab-pane>
       </el-tabs>
     </div>
   </div>
@@ -201,7 +282,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Search, RefreshLeft, Refresh } from '@element-plus/icons-vue'
 import StatCard from '@/components/StatCard.vue'
-import { financeOverview, pageFinanceBills, pageFinancePayments } from '@/api'
+import { financeOverview, pageFinanceBills, pageFinancePayments, pageFinanceRefunds } from '@/api'
 import { labelOf, tagTypeOf, optionsOf } from '@/utils/dict'
 
 // 收费模块字典：与后端枚举保持一致
@@ -229,8 +310,16 @@ const payMethodMap = {
   OFFLINE: '线下收款'
 }
 
+// 页面内字典：退款申请状态
+const refundStatusMap = {
+  PENDING: { label: '待审批', type: 'warning' },
+  APPROVED: { label: '已退款', type: 'success' },
+  REJECTED: { label: '已驳回', type: 'danger' }
+}
+
 const feeTypeOptions = optionsOf(feeTypeMap)
 const statusOptions = optionsOf(billStatusMap)
+const refundStatusOptions = optionsOf(refundStatusMap)
 
 const activeTab = ref('bill')
 
@@ -254,6 +343,16 @@ const payments = ref([])
 const paymentTotal = ref(0)
 const paymentQuery = reactive({
   keyword: '',
+  pageNum: 1,
+  pageSize: 10
+})
+
+const refundLoading = ref(false)
+const refunds = ref([])
+const refundTotal = ref(0)
+const refundQuery = reactive({
+  keyword: '',
+  status: '',
   pageNum: 1,
   pageSize: 10
 })
@@ -346,10 +445,42 @@ function resetPayment() {
   searchPayment()
 }
 
+async function loadRefunds() {
+  refundLoading.value = true
+  try {
+    const params = { pageNum: refundQuery.pageNum, pageSize: refundQuery.pageSize }
+    if (refundQuery.keyword) {
+      params.keyword = refundQuery.keyword
+    }
+    if (refundQuery.status) {
+      params.status = refundQuery.status
+    }
+    const data = await pageFinanceRefunds(params)
+    refunds.value = data.list || []
+    refundTotal.value = data.total || 0
+  } catch (e) {
+    // 请求层已统一提示
+  } finally {
+    refundLoading.value = false
+  }
+}
+
+function searchRefund() {
+  refundQuery.pageNum = 1
+  loadRefunds()
+}
+
+function resetRefund() {
+  refundQuery.keyword = ''
+  refundQuery.status = ''
+  searchRefund()
+}
+
 function loadAll() {
   loadOverview()
   loadBills()
   loadPayments()
+  loadRefunds()
 }
 
 onMounted(loadAll)
@@ -358,7 +489,7 @@ onMounted(loadAll)
 <style scoped>
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 16px;
   margin-bottom: 16px;
 }

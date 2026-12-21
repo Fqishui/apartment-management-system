@@ -63,3 +63,8 @@ export const payBill = (id, data) => request.post(`/api/owner/bills/${id}/pay`, 
 export const confirmPayment = (orderNo) => request.post(`/api/owner/payments/${orderNo}/confirm`)
 export const pagePayments = (params) => request.get('/api/owner/payments', { params })
 export const paymentReceipt = (recordNo) => request.get(`/api/owner/payments/${recordNo}`)
+
+// ---------- 退款 ----------
+export const requestBillRefund = (id, data) =>
+  request.post(`/api/owner/bills/${id}/refund-request`, data)
+export const pageRefunds = (params) => request.get('/api/owner/refunds', { params })

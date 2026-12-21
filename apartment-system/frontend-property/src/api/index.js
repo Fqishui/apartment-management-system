@@ -97,3 +97,8 @@ export const cancelBill = (id, remark) =>
 export const offlinePayment = (billId, remark) =>
   request.post('/api/operator/payments/offline', null, { params: { billId, remark } })
 export const pageOperatorPayments = (params) => request.get('/api/operator/payments', { params })
+// 退费
+export const pageOperatorRefunds = (params) => request.get('/api/operator/refunds', { params })
+export const approveRefund = (id) => request.post(`/api/operator/refunds/${id}/approve`)
+export const rejectRefund = (id, remark) =>
+  request.post(`/api/operator/refunds/${id}/reject`, null, { params: { remark } })

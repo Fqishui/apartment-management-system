@@ -21,6 +21,7 @@ export const pageOperationLogs = (params) => request.get('/api/admin/logs/operat
 export const financeOverview = () => request.get('/api/admin/finance/overview')
 export const pageFinanceBills = (params) => request.get('/api/admin/finance/bills', { params })
 export const pageFinancePayments = (params) => request.get('/api/admin/finance/payments', { params })
+export const pageFinanceRefunds = (params) => request.get('/api/admin/finance/refunds', { params })
 
 // ---------- 业主账号与档案 ----------
 export const pageUsers = (params) => request.get('/api/operator/owners', { params })

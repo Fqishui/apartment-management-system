@@ -4,11 +4,15 @@ import com.apartment.auth.AuthContext;
 import com.apartment.common.PageResult;
 import com.apartment.common.Result;
 import com.apartment.finance.dto.BillPayRequest;
+import com.apartment.finance.dto.RefundApplyRequest;
 import com.apartment.finance.service.BillService;
 import com.apartment.finance.service.PaymentService;
+import com.apartment.finance.service.RefundService;
 import com.apartment.finance.vo.BillSummaryVO;
 import com.apartment.finance.vo.BillVO;
 import com.apartment.finance.vo.PaymentOrderVO;
+import com.apartment.finance.vo.RefundApplyResultVO;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 业主端：账单查询与发起支付。业主编号一律取自令牌。
+ * 业主端：账单查询、发起支付与申请退款。业主编号一律取自令牌。
  */
 @RestController
 @RequestMapping("/api/owner/bills")
@@ -26,10 +30,13 @@ public class OwnerBillController {
 
     private final BillService billService;
     private final PaymentService paymentService;
+    private final RefundService refundService;
 
-    public OwnerBillController(BillService billService, PaymentService paymentService) {
+    public OwnerBillController(BillService billService, PaymentService paymentService,
+                               RefundService refundService) {
         this.billService = billService;
         this.paymentService = paymentService;
+        this.refundService = refundService;
     }
 
     @GetMapping
@@ -55,5 +62,14 @@ public class OwnerBillController {
                                       @RequestBody(required = false) BillPayRequest request) {
         String requestKey = request == null ? null : request.getRequestKey();
         return Result.ok(paymentService.pay(AuthContext.require().getId(), id, requestKey));
+    }
+
+    /**
+     * 整单退款申请：仅已缴清的账单可申请，相同 requestKey 重复提交复用已有申请。
+     */
+    @PostMapping("/{id}/refund-request")
+    public Result<RefundApplyResultVO> refundRequest(@PathVariable Long id,
+                                                     @Valid @RequestBody RefundApplyRequest request) {
+        return Result.ok(refundService.apply(AuthContext.require().getId(), id, request));
     }
 }

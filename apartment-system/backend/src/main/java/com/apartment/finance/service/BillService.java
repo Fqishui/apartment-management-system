@@ -145,6 +145,8 @@ public class BillService {
         vo.setOverdueCount(zero(vo.getOverdueCount()));
         vo.setOverdueAmount(zero(vo.getOverdueAmount()));
         vo.setMonthReceived(zero(vo.getMonthReceived()));
+        vo.setRefundedAmount(zero(vo.getRefundedAmount()));
+        vo.setRefundedCount(zero(vo.getRefundedCount()));
         return vo;
     }
 
@@ -281,6 +283,9 @@ public class BillService {
         return bill.getId();
     }
 
+    /**
+     * 作废账单：仅待缴账单可作废，已缴、退款中与已退款的账单都不允许作废。
+     */
     @Transactional
     public void cancel(Long operatorId, Long id, String remark) {
         Bill bill = billMapper.findById(id);

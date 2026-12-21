@@ -5,21 +5,34 @@
 -- ============================================================
 
 -- ------------------------------------------------------------
--- 1. 房间补充面积与月租金（计费依据）
+-- 1. 房间补充面积与月租金（计费依据；本段可重复执行）
 -- ------------------------------------------------------------
-ALTER TABLE room
-    ADD COLUMN area DECIMAL(8, 2) DEFAULT NULL COMMENT '建筑面积（平方米）' AFTER layout_desc,
-    ADD COLUMN monthly_rent DECIMAL(10, 2) DEFAULT NULL COMMENT '月租金（元）' AFTER area;
+SET @has_area = (SELECT COUNT(*) FROM information_schema.columns
+                 WHERE table_schema = DATABASE() AND table_name = 'room' AND column_name = 'area');
+SET @sql_area = IF(@has_area = 0,
+    'ALTER TABLE room ADD COLUMN area DECIMAL(8,2) DEFAULT NULL COMMENT ''建筑面积（平方米）'' AFTER layout_desc',
+    'DO 0');
+PREPARE stmt_area FROM @sql_area;
+EXECUTE stmt_area;
+DEALLOCATE PREPARE stmt_area;
 
--- 演示数据：按房间编号给出可复现的面积与租金，便于缴费演示
-UPDATE room
-SET area = 58.00 + MOD(id, 3) * 15.00,
-    monthly_rent = 2000.00 + MOD(id, 4) * 400.00;
+SET @has_rent = (SELECT COUNT(*) FROM information_schema.columns
+                 WHERE table_schema = DATABASE() AND table_name = 'room' AND column_name = 'monthly_rent');
+SET @sql_rent = IF(@has_rent = 0,
+    'ALTER TABLE room ADD COLUMN monthly_rent DECIMAL(10,2) DEFAULT NULL COMMENT ''月租金（元）'' AFTER area',
+    'DO 0');
+PREPARE stmt_rent FROM @sql_rent;
+EXECUTE stmt_rent;
+DEALLOCATE PREPARE stmt_rent;
+
+-- 演示数据：按房间编号给出可复现的面积与租金；只填充空值，重复执行不会覆盖人工调整
+UPDATE room SET area = 58.00 + MOD(id, 3) * 15.00 WHERE area IS NULL;
+UPDATE room SET monthly_rent = 2000.00 + MOD(id, 4) * 400.00 WHERE monthly_rent IS NULL;
 
 -- ------------------------------------------------------------
 -- D23 收费标准表
 -- ------------------------------------------------------------
-CREATE TABLE fee_rule (
+CREATE TABLE IF NOT EXISTS fee_rule (
     id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '规则编号',
     fee_type    VARCHAR(16)   NOT NULL COMMENT '费用类型 RENT/PROPERTY/WATER/ELECTRIC/PARKING',
     name        VARCHAR(64)   NOT NULL COMMENT '规则名称',
@@ -45,7 +58,7 @@ CREATE TABLE fee_rule (
 -- ------------------------------------------------------------
 -- D24 账单表
 -- ------------------------------------------------------------
-CREATE TABLE bill (
+CREATE TABLE IF NOT EXISTS bill (
     id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '账单编号',
     bill_no     VARCHAR(32)   NOT NULL COMMENT '账单编号',
     owner_id    BIGINT        NOT NULL COMMENT '业主账号编号',
@@ -79,7 +92,7 @@ CREATE TABLE bill (
 -- ------------------------------------------------------------
 -- D25 支付订单表（幂等：request_key 唯一）
 -- ------------------------------------------------------------
-CREATE TABLE payment_order (
+CREATE TABLE IF NOT EXISTS payment_order (
     id           BIGINT        NOT NULL AUTO_INCREMENT COMMENT '订单编号',
     order_no     VARCHAR(32)   NOT NULL COMMENT '支付订单号',
     bill_id      BIGINT        NOT NULL COMMENT '账单编号',
@@ -104,7 +117,7 @@ CREATE TABLE payment_order (
 -- ------------------------------------------------------------
 -- D26 缴费流水表（凭证编号唯一）
 -- ------------------------------------------------------------
-CREATE TABLE payment_record (
+CREATE TABLE IF NOT EXISTS payment_record (
     id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '流水编号',
     order_id    BIGINT        NOT NULL COMMENT '支付订单编号',
     bill_id     BIGINT        NOT NULL COMMENT '账单编号',
@@ -129,10 +142,17 @@ CREATE TABLE payment_record (
 -- ------------------------------------------------------------
 -- 2. 演示用收费标准
 -- ------------------------------------------------------------
-INSERT INTO fee_rule (fee_type, name, scope_type, unit_price, calc_mode, enabled, remark) VALUES
-('PROPERTY', '物业费（按建筑面积）', 'GLOBAL', 2.50, 'BY_AREA', 1, '按房间建筑面积计算，每月一单'),
-('PARKING', '停车费（每车每月）', 'GLOBAL', 150.00, 'FIXED', 1, '按登记车辆计算，每月一单'),
-('RENT', '房租（按房间月租金）', 'GLOBAL', 0.00, 'FIXED', 1, '金额取房间月租金字段');
+INSERT INTO fee_rule (fee_type, name, scope_type, unit_price, calc_mode, enabled, remark)
+SELECT 'PROPERTY', '物业费（按建筑面积）', 'GLOBAL', 2.50, 'BY_AREA', 1, '按房间建筑面积计算，每月一单'
+WHERE NOT EXISTS (SELECT 1 FROM fee_rule WHERE fee_type = 'PROPERTY' AND name = '物业费（按建筑面积）');
+
+INSERT INTO fee_rule (fee_type, name, scope_type, unit_price, calc_mode, enabled, remark)
+SELECT 'PARKING', '停车费（每车每月）', 'GLOBAL', 150.00, 'FIXED', 1, '按登记车辆计算，每月一单'
+WHERE NOT EXISTS (SELECT 1 FROM fee_rule WHERE fee_type = 'PARKING' AND name = '停车费（每车每月）');
+
+INSERT INTO fee_rule (fee_type, name, scope_type, unit_price, calc_mode, enabled, remark)
+SELECT 'RENT', '房租（按房间月租金）', 'GLOBAL', 0.00, 'FIXED', 1, '金额取房间月租金字段'
+WHERE NOT EXISTS (SELECT 1 FROM fee_rule WHERE fee_type = 'RENT' AND name = '房租（按房间月租金）');
 
 -- ------------------------------------------------------------
 -- 3. 为全部在住记录生成 2026-12 的房租与物业费账单
@@ -158,13 +178,13 @@ JOIN sys_account a ON a.id = b.owner_id
 SET b.bill_status = 'PAID', b.paid_at = '2026-12-05 10:20:00'
 WHERE a.username = 'zhangwei' AND b.period = '2026-12' AND b.fee_type = 'RENT';
 
-INSERT INTO payment_order (order_no, bill_id, owner_id, amount, channel, order_status, request_key, paid_at)
+INSERT IGNORE INTO payment_order (order_no, bill_id, owner_id, amount, channel, order_status, request_key, paid_at)
 SELECT CONCAT('MOCK202612050001'), b.id, b.owner_id, b.amount, 'MOCK', 'PAID', CONCAT('seed-', b.id), '2026-12-05 10:18:00'
 FROM bill b
 JOIN sys_account a ON a.id = b.owner_id
 WHERE a.username = 'zhangwei' AND b.period = '2026-12' AND b.fee_type = 'RENT';
 
-INSERT INTO payment_record (order_id, bill_id, owner_id, amount, record_no, pay_method, paid_at, remark)
+INSERT IGNORE INTO payment_record (order_id, bill_id, owner_id, amount, record_no, pay_method, paid_at, remark)
 SELECT o.id, o.bill_id, o.owner_id, o.amount, CONCAT('PR202612050001'), 'MOCK', '2026-12-05 10:18:00', '演示数据：模拟支付'
 FROM payment_order o
 WHERE o.order_no = 'MOCK202612050001';

@@ -3,85 +3,177 @@
     <div class="page-head">
       <div>
         <h2 class="page-title">缴费记录</h2>
-        <p class="page-desc">查看历史缴费流水，打开凭证后可直接打印用于留存。</p>
+        <p class="page-desc">查看历史缴费流水，打开凭证后可直接打印用于留存；退款申请进度可在退款记录中查询。</p>
       </div>
-      <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+      <el-button :icon="Refresh" :loading="loading || refundLoading" @click="handleRefresh">
+        刷新
+      </el-button>
     </div>
 
     <div class="panel">
-      <div class="toolbar">
-        <span class="muted">共 {{ total }} 条缴费记录</span>
-        <span class="spacer"></span>
-        <span class="muted">模拟支付与线下收款均记录在此</span>
-      </div>
+      <el-tabs v-model="activeTab" @tab-change="handleTabChange">
+        <el-tab-pane label="缴费记录" name="payment">
+          <div class="toolbar">
+            <span class="muted">共 {{ total }} 条缴费记录</span>
+            <span class="spacer"></span>
+            <span class="muted">模拟支付与线下收款均记录在此</span>
+          </div>
 
-      <el-table
-        v-if="loading || records.length > 0"
-        v-loading="loading"
-        :data="records"
-        stripe
-        empty-text="暂无缴费记录"
-      >
-        <el-table-column label="凭证号" min-width="170">
-          <template #default="{ row }">
-            <div class="cell-main">{{ row.recordNo || '-' }}</div>
-          </template>
-        </el-table-column>
+          <el-table
+            v-if="loading || records.length > 0"
+            v-loading="loading"
+            :data="records"
+            stripe
+            empty-text="暂无缴费记录"
+          >
+            <el-table-column label="凭证号" min-width="170">
+              <template #default="{ row }">
+                <div class="cell-main">{{ row.recordNo || '-' }}</div>
+              </template>
+            </el-table-column>
 
-        <el-table-column label="账单号" min-width="160">
-          <template #default="{ row }">{{ row.billNo || '-' }}</template>
-        </el-table-column>
+            <el-table-column label="账单号" min-width="160">
+              <template #default="{ row }">{{ row.billNo || '-' }}</template>
+            </el-table-column>
 
-        <el-table-column label="费用类型" width="110">
-          <template #default="{ row }">{{ feeTypeLabel(row) }}</template>
-        </el-table-column>
+            <el-table-column label="费用类型" width="110">
+              <template #default="{ row }">{{ feeTypeLabel(row) }}</template>
+            </el-table-column>
 
-        <el-table-column label="所属期" width="100">
-          <template #default="{ row }">{{ row.period || '-' }}</template>
-        </el-table-column>
+            <el-table-column label="所属期" width="100">
+              <template #default="{ row }">{{ row.period || '-' }}</template>
+            </el-table-column>
 
-        <el-table-column label="缴费金额" width="120">
-          <template #default="{ row }">
-            <span class="amount">{{ formatAmount(row.amount) }}</span>
-          </template>
-        </el-table-column>
+            <el-table-column label="缴费金额" width="120">
+              <template #default="{ row }">
+                <span class="amount">{{ formatAmount(row.amount) }}</span>
+              </template>
+            </el-table-column>
 
-        <el-table-column label="缴费方式" width="120">
-          <template #default="{ row }">
-            <el-tag :type="row.payMethod === 'OFFLINE' ? 'info' : 'success'" effect="light" size="small">
-              {{ payMethodLabel(row.payMethod) }}
-            </el-tag>
-          </template>
-        </el-table-column>
+            <el-table-column label="缴费方式" width="120">
+              <template #default="{ row }">
+                <el-tag
+                  :type="row.payMethod === 'OFFLINE' ? 'info' : 'success'"
+                  effect="light"
+                  size="small"
+                >
+                  {{ payMethodLabel(row.payMethod) }}
+                </el-tag>
+              </template>
+            </el-table-column>
 
-        <el-table-column label="缴费时间" width="170">
-          <template #default="{ row }">{{ formatDateTime(row.paidAt) }}</template>
-        </el-table-column>
+            <el-table-column label="缴费时间" width="170">
+              <template #default="{ row }">{{ formatDateTime(row.paidAt) }}</template>
+            </el-table-column>
 
-        <el-table-column label="操作" width="110" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openReceipt(row)">查看凭证</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+            <el-table-column label="操作" width="110" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="openReceipt(row)">查看凭证</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
 
-      <el-empty v-else description="暂无缴费记录" :image-size="80">
-        <template #default>
-          <p class="muted">完成账单缴费后，缴费流水会在此展示。</p>
-        </template>
-      </el-empty>
+          <el-empty v-else description="暂无缴费记录" :image-size="80">
+            <template #default>
+              <p class="muted">完成账单缴费后，缴费流水会在此展示。</p>
+            </template>
+          </el-empty>
 
-      <div class="pager">
-        <el-pagination
-          v-model:current-page="query.pageNum"
-          v-model:page-size="query.pageSize"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next"
-          @size-change="handlePageSizeChange"
-          @current-change="load"
-        />
-      </div>
+          <div class="pager">
+            <el-pagination
+              v-model:current-page="query.pageNum"
+              v-model:page-size="query.pageSize"
+              :total="total"
+              :page-sizes="[10, 20, 50]"
+              layout="total, sizes, prev, pager, next"
+              @size-change="handlePageSizeChange"
+              @current-change="load"
+            />
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="退款记录" name="refund">
+          <div class="toolbar">
+            <span class="muted">共 {{ refundTotal }} 条退款记录</span>
+            <span class="spacer"></span>
+            <span class="muted">退款申请需物业审核，审核通过后即生成退款凭证号</span>
+          </div>
+
+          <el-table
+            v-if="refundLoading || refunds.length > 0"
+            v-loading="refundLoading"
+            :data="refunds"
+            stripe
+            empty-text="暂无退款记录"
+          >
+            <el-table-column label="申请单号" min-width="170">
+              <template #default="{ row }">
+                <div class="cell-main">{{ row.requestNo || '-' }}</div>
+              </template>
+            </el-table-column>
+
+            <el-table-column label="账单号" min-width="160">
+              <template #default="{ row }">{{ row.billNo || '-' }}</template>
+            </el-table-column>
+
+            <el-table-column label="费用类型" width="110">
+              <template #default="{ row }">{{ feeTypeLabel(row) }}</template>
+            </el-table-column>
+
+            <el-table-column label="所属期" width="100">
+              <template #default="{ row }">{{ row.period || '-' }}</template>
+            </el-table-column>
+
+            <el-table-column label="退款金额" width="120">
+              <template #default="{ row }">
+                <span class="amount">{{ formatAmount(row.amount) }}</span>
+              </template>
+            </el-table-column>
+
+            <el-table-column label="状态" width="110">
+              <template #default="{ row }">
+                <el-tag
+                  :type="tagTypeOf(refundStatusMap, row.requestStatus)"
+                  effect="light"
+                  size="small"
+                >
+                  {{ labelOf(refundStatusMap, row.requestStatus) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+
+            <el-table-column label="申请时间" width="170">
+              <template #default="{ row }">{{ formatDateTime(row.appliedAt) }}</template>
+            </el-table-column>
+
+            <el-table-column label="审批意见" min-width="180">
+              <template #default="{ row }">{{ row.auditRemark || '-' }}</template>
+            </el-table-column>
+
+            <el-table-column label="退款凭证号" min-width="170">
+              <template #default="{ row }">{{ row.refundNo || '-' }}</template>
+            </el-table-column>
+          </el-table>
+
+          <el-empty v-else description="暂无退款记录" :image-size="80">
+            <template #default>
+              <p class="muted">对已缴账单发起退款申请后，记录会在此展示。</p>
+            </template>
+          </el-empty>
+
+          <div class="pager">
+            <el-pagination
+              v-model:current-page="refundQuery.pageNum"
+              v-model:page-size="refundQuery.pageSize"
+              :total="refundTotal"
+              :page-sizes="[10, 20, 50]"
+              layout="total, sizes, prev, pager, next"
+              @size-change="handleRefundPageSizeChange"
+              @current-change="loadRefunds"
+            />
+          </div>
+        </el-tab-pane>
+      </el-tabs>
     </div>
 
     <el-dialog v-model="receiptVisible" title="缴费凭证" width="520px">
@@ -147,7 +239,8 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh, Printer } from '@element-plus/icons-vue'
-import { pagePayments, paymentReceipt } from '@/api'
+import { pagePayments, paymentReceipt, pageRefunds } from '@/api'
+import { labelOf, tagTypeOf } from '@/utils/dict'
 import { formatDateTime } from '@/utils/format'
 
 // 页面内字典：费用类型与缴费方式
@@ -164,15 +257,33 @@ const payMethodMap = {
   OFFLINE: '线下'
 }
 
+// 页面内字典：退款申请状态
+const refundStatusMap = {
+  PENDING: { label: '待审批', type: 'warning' },
+  APPROVED: { label: '已退款', type: 'success' },
+  REJECTED: { label: '已驳回', type: 'danger' }
+}
+
+const activeTab = ref('payment')
+
 const loading = ref(false)
 const records = ref([])
 const total = ref(0)
+
+const refundLoading = ref(false)
+const refunds = ref([])
+const refundTotal = ref(0)
 
 const receiptVisible = ref(false)
 const receiptLoading = ref(false)
 const receipt = ref(null)
 
 const query = reactive({
+  pageNum: 1,
+  pageSize: 10
+})
+
+const refundQuery = reactive({
   pageNum: 1,
   pageSize: 10
 })
@@ -215,6 +326,42 @@ async function load() {
 function handlePageSizeChange() {
   query.pageNum = 1
   load()
+}
+
+async function loadRefunds() {
+  refundLoading.value = true
+  try {
+    const result = await pageRefunds({
+      pageNum: refundQuery.pageNum,
+      pageSize: refundQuery.pageSize
+    })
+    refunds.value = Array.isArray(result?.list) ? result.list : []
+    refundTotal.value = Number(result?.total || 0)
+  } catch (e) {
+    refunds.value = []
+    refundTotal.value = 0
+  } finally {
+    refundLoading.value = false
+  }
+}
+
+function handleRefundPageSizeChange() {
+  refundQuery.pageNum = 1
+  loadRefunds()
+}
+
+function handleTabChange() {
+  if (activeTab.value === 'refund' && refunds.value.length === 0) {
+    loadRefunds()
+  }
+}
+
+function handleRefresh() {
+  if (activeTab.value === 'refund') {
+    loadRefunds()
+  } else {
+    load()
+  }
 }
 
 async function openReceipt(row) {

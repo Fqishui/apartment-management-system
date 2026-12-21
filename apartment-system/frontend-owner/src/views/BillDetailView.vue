@@ -6,14 +6,24 @@
         <h2 class="page-title">账单详情</h2>
         <p class="page-desc">查看账单金额、截止日期与缴费状态，待缴账单可直接完成模拟支付。</p>
       </div>
-      <el-button
-        v-if="bill && bill.billStatus === 'PENDING'"
-        type="primary"
-        :icon="Wallet"
-        @click="openPay"
-      >
-        立即缴费
-      </el-button>
+      <div class="head-actions">
+        <el-button
+          v-if="bill && bill.billStatus === 'PENDING'"
+          type="primary"
+          :icon="Wallet"
+          @click="openPay"
+        >
+          立即缴费
+        </el-button>
+        <el-button
+          v-else-if="bill && bill.billStatus === 'PAID'"
+          type="warning"
+          :icon="RefreshLeft"
+          @click="openRefund"
+        >
+          申请退款
+        </el-button>
+      </div>
     </div>
 
     <div v-loading="loading" class="panel">
@@ -84,6 +94,26 @@
           </div>
         </div>
 
+        <div v-else-if="bill.billStatus === 'REFUNDING'" class="state-strip state-refunding">
+          <el-icon><Clock /></el-icon>
+          <div>
+            <strong>退款审核中</strong>
+            <p>
+              退款申请已提交，等待物业服务人员审核。申请时间：{{ formatDateTime(refundInfo.appliedAt) }}
+            </p>
+          </div>
+        </div>
+
+        <div v-else-if="bill.billStatus === 'REFUNDED'" class="state-strip state-refunded">
+          <el-icon><CircleCheckFilled /></el-icon>
+          <div>
+            <strong>已退款</strong>
+            <p>
+              退款时间：{{ formatDateTime(refundInfo.refundedAt) }} · 退款凭证号：{{ refundInfo.refundNo }}
+            </p>
+          </div>
+        </div>
+
         <div v-else-if="bill.billStatus === 'CANCELLED'" class="state-strip state-cancelled">
           <el-icon><CircleCloseFilled /></el-icon>
           <div>
@@ -149,6 +179,56 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="refundVisible" title="申请退款" width="480px">
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="提交后需物业服务人员审核"
+        description="审核通过后款项原路退回，可在缴费记录的「退款记录」中查看进度。"
+        class="pay-alert"
+      />
+
+      <div v-if="bill" class="summary-block">
+        <div class="summary-row">
+          <span>账单号</span>
+          <strong>{{ bill.billNo || '-' }}</strong>
+        </div>
+        <div class="summary-row">
+          <span>费用类型</span>
+          <strong>{{ feeTypeLabel(bill) }} · {{ bill.period || '-' }}</strong>
+        </div>
+        <div class="summary-row summary-amount">
+          <span>退款金额</span>
+          <strong>{{ formatAmount(bill.amount) }}</strong>
+        </div>
+      </div>
+
+      <el-form
+        ref="refundFormRef"
+        :model="refundForm"
+        :rules="refundRules"
+        label-width="84px"
+        class="refund-form"
+      >
+        <el-form-item label="退款原因" prop="reason">
+          <el-input
+            v-model="refundForm.reason"
+            type="textarea"
+            :rows="3"
+            maxlength="200"
+            show-word-limit
+            placeholder="请说明退款原因，如 重复缴费、金额有误等"
+          />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="refundVisible = false">取消</el-button>
+        <el-button type="primary" :loading="refunding" @click="submitRefund">提交申请</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="resultVisible" title="缴费成功" width="460px">
       <div class="result-block">
         <el-icon class="result-icon"><CircleCheckFilled /></el-icon>
@@ -186,11 +266,11 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowLeft, Wallet } from '@element-plus/icons-vue'
-import { billDetail, payBill, confirmPayment } from '@/api'
+import { ArrowLeft, RefreshLeft, Wallet } from '@element-plus/icons-vue'
+import { billDetail, payBill, confirmPayment, pageRefunds, requestBillRefund } from '@/api'
 import { labelOf, tagTypeOf } from '@/utils/dict'
 import { formatDate, formatDateTime } from '@/utils/format'
 
@@ -198,7 +278,9 @@ import { formatDate, formatDateTime } from '@/utils/format'
 const billStatusMap = {
   PENDING: { label: '待缴', type: 'warning' },
   PAID: { label: '已缴', type: 'success' },
-  CANCELLED: { label: '已取消', type: 'info' }
+  CANCELLED: { label: '已取消', type: 'info' },
+  REFUNDING: { label: '退款审核中', type: 'warning' },
+  REFUNDED: { label: '已退款', type: 'info' }
 }
 
 const feeTypeMap = {
@@ -223,6 +305,26 @@ const payVisible = ref(false)
 const paying = ref(false)
 const resultVisible = ref(false)
 const paidResult = ref(null)
+
+const refundVisible = ref(false)
+const refunding = ref(false)
+const refundRecord = ref(null)
+const refundFormRef = ref(null)
+const refundForm = reactive({ reason: '' })
+
+const refundRules = {
+  reason: [
+    { required: true, message: '请填写退款原因', trigger: 'blur' },
+    { max: 200, message: '退款原因不能超过 200 字', trigger: 'blur' }
+  ]
+}
+
+// 退款时间与凭证号来自退款记录，取不到时统一展示占位符
+const refundInfo = computed(() => ({
+  appliedAt: refundRecord.value?.appliedAt || '',
+  refundedAt: refundRecord.value?.refundedAt || '',
+  refundNo: refundRecord.value?.refundNo || '-'
+}))
 
 function feeTypeLabel(row) {
   return row?.feeTypeName || feeTypeMap[row?.feeType] || row?.feeType || '-'
@@ -251,6 +353,21 @@ async function loadBill() {
     bill.value = null
   } finally {
     loading.value = false
+  }
+  if (bill.value && (bill.value.billStatus === 'REFUNDING' || bill.value.billStatus === 'REFUNDED')) {
+    await loadRefundRecord()
+  }
+}
+
+async function loadRefundRecord() {
+  refundRecord.value = null
+  try {
+    const data = await pageRefunds({ pageNum: 1, pageSize: 100 })
+    const list = Array.isArray(data?.list) ? data.list : []
+    const billNo = bill.value?.billNo
+    refundRecord.value = list.find((item) => item.billNo && item.billNo === billNo) || null
+  } catch (e) {
+    // 退款记录查询失败不影响账单详情展示
   }
 }
 
@@ -302,6 +419,39 @@ async function submitPay() {
     // 业务失败由请求拦截器统一提示
   } finally {
     paying.value = false
+  }
+}
+
+function openRefund() {
+  if (!bill.value || bill.value.billStatus !== 'PAID') {
+    ElMessage.warning('仅已缴账单可申请退款')
+    return
+  }
+  refundForm.reason = ''
+  refundVisible.value = true
+  nextTick(() => refundFormRef.value?.clearValidate())
+}
+
+async function submitRefund() {
+  if (!bill.value || refunding.value) return
+
+  const valid = await refundFormRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  const current = bill.value
+  refunding.value = true
+  try {
+    const result = await requestBillRefund(current.id, {
+      reason: refundForm.reason.trim(),
+      requestKey: `refund-${current.id}-${Date.now()}`
+    })
+    refundVisible.value = false
+    ElMessage.success(`退款申请已提交，申请单号 ${result?.requestNo || '-'}`)
+    await loadBill()
+  } catch (e) {
+    // 业务失败由请求拦截器统一提示
+  } finally {
+    refunding.value = false
   }
 }
 
@@ -436,8 +586,22 @@ onMounted(loadBill)
   color: var(--el-color-warning);
 }
 
+.state-refunding {
+  background: var(--el-color-warning-light-9);
+  color: var(--el-color-warning);
+}
+
+.state-refunded {
+  background: var(--el-color-info-light-9);
+  color: var(--text-sub);
+}
+
 .pay-alert {
   margin-bottom: 16px;
+}
+
+.refund-form {
+  margin-top: 16px;
 }
 
 .summary-block {

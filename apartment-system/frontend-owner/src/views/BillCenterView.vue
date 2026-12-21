@@ -118,7 +118,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="170" fixed="right">
+        <el-table-column label="操作" width="210" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="goDetail(row)">详情</el-button>
             <el-button
@@ -128,6 +128,14 @@
               @click="openPay(row)"
             >
               立即缴费
+            </el-button>
+            <el-button
+              v-else-if="row.billStatus === 'PAID'"
+              link
+              type="danger"
+              @click="openRefund(row)"
+            >
+              申请退款
             </el-button>
             <span v-else class="muted">—</span>
           </template>
@@ -192,6 +200,60 @@
       </template>
     </el-dialog>
 
+    <el-dialog v-model="refundVisible" title="申请退款" width="480px">
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="提交后需物业服务人员审核"
+        description="审核通过后款项原路退回，可在缴费记录的「退款记录」中查看进度。"
+        class="pay-alert"
+      />
+
+      <div v-if="refundBill" class="summary-block">
+        <div class="summary-row">
+          <span>账单号</span>
+          <strong>{{ refundBill.billNo || '-' }}</strong>
+        </div>
+        <div class="summary-row">
+          <span>费用类型</span>
+          <strong>{{ feeTypeLabel(refundBill) }} · {{ refundBill.period || '-' }}</strong>
+        </div>
+        <div class="summary-row">
+          <span>房源</span>
+          <strong>{{ roomLabel(refundBill) }}</strong>
+        </div>
+        <div class="summary-row summary-amount">
+          <span>退款金额</span>
+          <strong>{{ formatAmount(refundBill.amount) }}</strong>
+        </div>
+      </div>
+
+      <el-form
+        ref="refundFormRef"
+        :model="refundForm"
+        :rules="refundRules"
+        label-width="84px"
+        class="refund-form"
+      >
+        <el-form-item label="退款原因" prop="reason">
+          <el-input
+            v-model="refundForm.reason"
+            type="textarea"
+            :rows="3"
+            maxlength="200"
+            show-word-limit
+            placeholder="请说明退款原因，如 重复缴费、金额有误等"
+          />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="refundVisible = false">取消</el-button>
+        <el-button type="primary" :loading="refunding" @click="submitRefund">提交申请</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="resultVisible" title="缴费成功" width="460px">
       <div class="result-block">
         <el-icon class="result-icon"><CircleCheckFilled /></el-icon>
@@ -229,11 +291,11 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
-import { pageBills, billSummary, payBill, confirmPayment } from '@/api'
+import { pageBills, billSummary, payBill, confirmPayment, requestBillRefund } from '@/api'
 import { labelOf, tagTypeOf } from '@/utils/dict'
 import { formatDate, formatDateTime } from '@/utils/format'
 
@@ -241,7 +303,9 @@ import { formatDate, formatDateTime } from '@/utils/format'
 const billStatusMap = {
   PENDING: { label: '待缴', type: 'warning' },
   PAID: { label: '已缴', type: 'success' },
-  CANCELLED: { label: '已取消', type: 'info' }
+  CANCELLED: { label: '已取消', type: 'info' },
+  REFUNDING: { label: '退款审核中', type: 'warning' },
+  REFUNDED: { label: '已退款', type: 'info' }
 }
 
 const feeTypeMap = {
@@ -278,6 +342,19 @@ const resultVisible = ref(false)
 const paying = ref(false)
 const currentBill = ref(null)
 const paidResult = ref(null)
+
+const refundVisible = ref(false)
+const refunding = ref(false)
+const refundBill = ref(null)
+const refundFormRef = ref(null)
+const refundForm = reactive({ reason: '' })
+
+const refundRules = {
+  reason: [
+    { required: true, message: '请填写退款原因', trigger: 'blur' },
+    { max: 200, message: '退款原因不能超过 200 字', trigger: 'blur' }
+  ]
+}
 
 const statusOptions = Object.keys(billStatusMap).map((key) => ({
   value: key,
@@ -414,6 +491,40 @@ async function submitPay() {
   }
 }
 
+function openRefund(row) {
+  if (row.billStatus !== 'PAID') {
+    ElMessage.warning('仅已缴账单可申请退款')
+    return
+  }
+  refundBill.value = row
+  refundForm.reason = ''
+  refundVisible.value = true
+  nextTick(() => refundFormRef.value?.clearValidate())
+}
+
+async function submitRefund() {
+  if (!refundBill.value || refunding.value) return
+
+  const valid = await refundFormRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  const bill = refundBill.value
+  refunding.value = true
+  try {
+    const result = await requestBillRefund(bill.id, {
+      reason: refundForm.reason.trim(),
+      requestKey: `refund-${bill.id}-${Date.now()}`
+    })
+    refundVisible.value = false
+    ElMessage.success(`退款申请已提交，申请单号 ${result?.requestNo || '-'}`)
+    await loadAll()
+  } catch (e) {
+    // 业务失败由请求拦截器统一提示
+  } finally {
+    refunding.value = false
+  }
+}
+
 onMounted(loadAll)
 </script>
 
@@ -474,6 +585,10 @@ onMounted(loadAll)
 
 .pay-alert {
   margin-bottom: 16px;
+}
+
+.refund-form {
+  margin-top: 16px;
 }
 
 .summary-block {
