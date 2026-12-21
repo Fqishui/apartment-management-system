@@ -244,10 +244,51 @@ Expect '缺少请求标识校验 400' (Call-Api -Name '缺 requestKey' -Method '
 Expect '手机号格式校验 400' (Call-Api -Name '资料手机号非法' -Method 'PUT' -Path '/api/owner/profile' -Token $ownerToken -Body @{ displayName = '张伟'; realName = '张伟'; phone = '123' }).code 400
 
 Write-Line ''
+Write-Line '========== 8. Finance module smoke =========='
+# Run scripts\finance-smoke.ps1 as a child process and fold its result into this report.
+# The finance script prints its own summary line: PASS = x, FAIL = y, SKIP = z
+$script:financeExit = 0
+$script:financePass = 0
+$script:financeFail = 0
+$script:financeSkip = 0
+$script:financeFound = $false
+$financeScript = Join-Path $PSScriptRoot 'finance-smoke.ps1'
+if (Test-Path $financeScript) {
+    $script:financeFound = $true
+    Write-Line ("      INFO running {0}" -f $financeScript)
+    $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $financeOutput = & $psExe -NoProfile -ExecutionPolicy Bypass -File $financeScript -BaseUrl $BaseUrl 2>&1
+    $script:financeExit = $LASTEXITCODE
+    foreach ($line in @($financeOutput)) {
+        $text = [string]$line
+        Write-Line $text
+        if ($text -match 'PASS = (\d+), FAIL = (\d+), SKIP = (\d+)') {
+            $script:financePass = [int]$Matches[1]
+            $script:financeFail = [int]$Matches[2]
+            $script:financeSkip = [int]$Matches[3]
+        }
+    }
+    # Child exited badly without a parsable summary: count it as one failure so it is not silent.
+    if ($script:financeExit -ne 0 -and $script:financeFail -eq 0) {
+        $script:financeFail = 1
+        Write-Line '      [FAIL] finance smoke exited abnormally without a summary line'
+    }
+} else {
+    Write-Line '      [SKIP] finance-smoke.ps1 not found, finance checks skipped'
+}
+
+Write-Line ''
 Write-Line '========== 汇总 =========='
 Write-Line ("通过 {0} 项，失败 {1} 项" -f $script:pass, $script:fail)
+if ($script:financeFound) {
+    Write-Line ("收费巡检：PASS={0} FAIL={1} SKIP={2} exit={3}" -f $script:financePass, $script:financeFail, $script:financeSkip, $script:financeExit)
+} else {
+    Write-Line '收费巡检：SKIP（finance-smoke.ps1 不存在）'
+}
+$totalFail = $script:fail + $script:financeFail
+Write-Line ("合计失败 {0} 项" -f $totalFail)
 
-if ($script:fail -gt 0) {
+if ($totalFail -gt 0) {
     exit 1
 }
 exit 0
