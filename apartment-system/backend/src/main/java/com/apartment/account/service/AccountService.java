@@ -2,6 +2,7 @@ package com.apartment.account.service;
 
 import com.apartment.account.dto.AuditRequest;
 import com.apartment.account.dto.LoginRequest;
+import com.apartment.account.dto.OperatorCreateRequest;
 import com.apartment.account.dto.PasswordChangeRequest;
 import com.apartment.account.dto.ProfileUpdateRequest;
 import com.apartment.account.dto.RegisterRequest;
@@ -248,5 +249,38 @@ public class AccountService {
         profileMapper.deleteByOwnerId(accountId);
         accountMapper.deleteById(accountId);
         operationLogMapper.insert(adminId, MODULE_USER, "DELETE_USER", accountId, "SUCCESS");
+    }
+
+    /**
+     * 管理端账号总览：管理员、运营人员与业主统一分页查询。
+     */
+    public PageResult<AccountRowVO> pageAccounts(String keyword, String role, String auditStatus,
+                                                 String accountStatus, int pageNum, int pageSize) {
+        int safePage = Math.max(pageNum, 1);
+        int safeSize = Math.min(Math.max(pageSize, 1), 100);
+        long total = accountMapper.countAccounts(keyword, role, auditStatus, accountStatus);
+        List<AccountRowVO> list = accountMapper.pageAccounts(keyword, role, auditStatus, accountStatus,
+                (safePage - 1) * safeSize, safeSize);
+        return new PageResult<>(total, safePage, safeSize, list);
+    }
+
+    /**
+     * 创建公寓运营人员账号：由管理员创建，审核与启停状态直接生效，创建后即可登录物业服务工作台。
+     */
+    @Transactional
+    public Long createOperator(Long adminId, OperatorCreateRequest request) {
+        if (accountMapper.findByUsername(request.getUsername()) != null) {
+            throw new BusinessException(ResultCode.CONFLICT, "用户名已存在");
+        }
+        SysAccount account = new SysAccount();
+        account.setUsername(request.getUsername());
+        account.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        account.setRole(BizConst.Role.OPERATOR);
+        account.setAuditStatus(BizConst.AuditStatus.APPROVED);
+        account.setAccountStatus(BizConst.AccountStatus.ENABLED);
+        account.setDisplayName(request.getDisplayName());
+        accountMapper.insert(account);
+        operationLogMapper.insert(adminId, MODULE_USER, "CREATE_OPERATOR", account.getId(), "SUCCESS");
+        return account.getId();
     }
 }

@@ -6,6 +6,17 @@ import request from './request'
 // ---------- 认证 ----------
 export const login = (data) => request.post('/api/auth/login', data)
 
+// ---------- 系统概览与账号管理（管理员专属） ----------
+export const systemOverview = () => request.get('/api/admin/overview')
+export const pageAccounts = (params) => request.get('/api/admin/accounts', { params })
+export const createOperator = (data) => request.post('/api/admin/accounts', data)
+export const changeAccountStatus = (id, enabled) =>
+  request.put(`/api/admin/accounts/${id}/status`, null, { params: { enabled } })
+
+// ---------- 系统日志（管理员专属，只读） ----------
+export const pageLoginLogs = (params) => request.get('/api/admin/logs/login', { params })
+export const pageOperationLogs = (params) => request.get('/api/admin/logs/operation', { params })
+
 // ---------- 业主账号与档案 ----------
 export const pageUsers = (params) => request.get('/api/operator/owners', { params })
 export const auditUser = (id, data) => request.put(`/api/operator/owners/${id}/audit`, data)

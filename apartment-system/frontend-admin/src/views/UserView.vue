@@ -2,7 +2,7 @@
   <div class="page">
     <div class="page-head">
       <div>
-        <h2 class="page-title">账号审核</h2>
+        <h2 class="page-title">业主账号</h2>
         <p class="page-desc">业主注册后需审核通过，才能办理入住相关业务</p>
       </div>
     </div>

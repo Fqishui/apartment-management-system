@@ -11,16 +11,28 @@
 
       <el-menu
         :default-active="activeMenu"
+        :default-openeds="openGroups"
         router
         class="side-menu"
         background-color="transparent"
         text-color="#b9c7e2"
         active-text-color="#ffffff"
       >
-        <el-menu-item v-for="item in menus" :key="item.path" :index="item.path">
-          <el-icon><component :is="item.icon" /></el-icon>
-          <span>{{ item.title }}</span>
-        </el-menu-item>
+        <template v-for="item in menus" :key="item.path || item.title">
+          <el-sub-menu v-if="item.children" :index="item.title">
+            <template #title>
+              <el-icon><component :is="item.icon" /></el-icon>
+              <span>{{ item.title }}</span>
+            </template>
+            <el-menu-item v-for="child in item.children" :key="child.path" :index="child.path">
+              {{ child.title }}
+            </el-menu-item>
+          </el-sub-menu>
+          <el-menu-item v-else :index="item.path">
+            <el-icon><component :is="item.icon" /></el-icon>
+            <span>{{ item.title }}</span>
+          </el-menu-item>
+        </template>
       </el-menu>
 
       <div class="side-footer">© 2026 住宅公寓管理系统</div>
@@ -69,16 +81,50 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const menus = [
-  { path: '/dashboard', title: '数据概览', icon: 'DataLine' },
-  { path: '/users', title: '账号审核', icon: 'UserFilled' },
-  { path: '/rooms', title: '楼宇房间', icon: 'OfficeBuilding' },
-  { path: '/applications', title: '入住审批', icon: 'Tickets' },
-  { path: '/access', title: '门禁权限', icon: 'Lock' },
-  { path: '/notices', title: '公告管理', icon: 'BellFilled' },
-  { path: '/residents', title: '访客车辆', icon: 'Van' },
-  { path: '/statistics', title: '统计报表', icon: 'PieChart' },
-  { path: '/knowledge', title: '咨询知识库', icon: 'ChatDotRound' }
+  { path: '/dashboard', title: '全局工作台', icon: 'Odometer' },
+  {
+    title: '组织与账号管理',
+    icon: 'UserFilled',
+    children: [
+      { path: '/accounts', title: '运营人员账号' },
+      { path: '/users', title: '业主账号' }
+    ]
+  },
+  {
+    title: '房产资源档案',
+    icon: 'OfficeBuilding',
+    children: [{ path: '/rooms', title: '楼宇与房间' }]
+  },
+  {
+    title: '业务基础配置',
+    icon: 'Setting',
+    children: [
+      { path: '/access', title: '门禁区域' },
+      { path: '/knowledge', title: '咨询知识库' }
+    ]
+  },
+  {
+    title: '全局业务监管',
+    icon: 'Monitor',
+    children: [
+      { path: '/applications', title: '入住与退房' },
+      { path: '/residents', title: '访客与车辆' },
+      { path: '/notices', title: '公告管理' }
+    ]
+  },
+  { path: '/statistics', title: '综合统计分析', icon: 'PieChart' },
+  {
+    title: '安全审计与运维',
+    icon: 'Document',
+    children: [
+      { path: '/logs/login', title: '登录日志' },
+      { path: '/logs/operation', title: '操作日志' }
+    ]
+  },
+  { path: '/finance', title: '收费规则与财务监管', icon: 'Money' }
 ]
+
+const openGroups = menus.filter((item) => item.children).map((item) => item.title)
 
 const activeMenu = computed(() => route.path)
 
@@ -185,6 +231,25 @@ async function onCommand(command) {
 .side-menu :deep(.el-menu-item.is-active) {
   background: linear-gradient(90deg, #2f63f2, #4a7dff);
   box-shadow: 0 6px 14px rgba(47, 99, 242, 0.35);
+}
+
+.side-menu :deep(.el-sub-menu__title) {
+  height: 44px;
+  line-height: 44px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.side-menu :deep(.el-sub-menu__title:hover) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.side-menu :deep(.el-sub-menu .el-menu-item) {
+  height: 38px;
+  line-height: 38px;
+  padding-left: 44px !important;
+  min-width: auto;
+  font-size: 13px;
 }
 
 .side-footer {

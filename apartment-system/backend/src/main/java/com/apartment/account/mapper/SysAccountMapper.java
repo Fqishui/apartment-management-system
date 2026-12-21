@@ -79,4 +79,46 @@ public interface SysAccountMapper {
             + "</if>"
             + "</script>")
     long countOwners(@Param("keyword") String keyword, @Param("auditStatus") String auditStatus);
+
+    /**
+     * 管理端账号列表：管理员、运营人员与业主统一查询，业主行通过档案表补充姓名与手机号。
+     */
+    @Select("<script>"
+            + "SELECT a.id, a.username, a.display_name, a.role, a.audit_status, a.account_status, a.created_at, "
+            + "       p.real_name, p.phone, p.verify_status "
+            + "FROM sys_account a LEFT JOIN resident_profile p ON p.owner_id = a.id "
+            + "WHERE 1 = 1 "
+            + "<if test=\"role != null and role != ''\">AND a.role = #{role} </if>"
+            + "<if test=\"auditStatus != null and auditStatus != ''\">AND a.audit_status = #{auditStatus} </if>"
+            + "<if test=\"accountStatus != null and accountStatus != ''\">AND a.account_status = #{accountStatus} </if>"
+            + "<if test=\"keyword != null and keyword != ''\">"
+            + "  AND (a.username LIKE CONCAT('%', #{keyword}, '%') "
+            + "       OR a.display_name LIKE CONCAT('%', #{keyword}, '%') "
+            + "       OR p.phone LIKE CONCAT('%', #{keyword}, '%')) "
+            + "</if>"
+            + "ORDER BY a.role, a.id DESC LIMIT #{offset}, #{pageSize}"
+            + "</script>")
+    List<AccountRowVO> pageAccounts(@Param("keyword") String keyword,
+                                    @Param("role") String role,
+                                    @Param("auditStatus") String auditStatus,
+                                    @Param("accountStatus") String accountStatus,
+                                    @Param("offset") int offset,
+                                    @Param("pageSize") int pageSize);
+
+    @Select("<script>"
+            + "SELECT COUNT(*) FROM sys_account a LEFT JOIN resident_profile p ON p.owner_id = a.id "
+            + "WHERE 1 = 1 "
+            + "<if test=\"role != null and role != ''\">AND a.role = #{role} </if>"
+            + "<if test=\"auditStatus != null and auditStatus != ''\">AND a.audit_status = #{auditStatus} </if>"
+            + "<if test=\"accountStatus != null and accountStatus != ''\">AND a.account_status = #{accountStatus} </if>"
+            + "<if test=\"keyword != null and keyword != ''\">"
+            + "  AND (a.username LIKE CONCAT('%', #{keyword}, '%') "
+            + "       OR a.display_name LIKE CONCAT('%', #{keyword}, '%') "
+            + "       OR p.phone LIKE CONCAT('%', #{keyword}, '%')) "
+            + "</if>"
+            + "</script>")
+    long countAccounts(@Param("keyword") String keyword,
+                       @Param("role") String role,
+                       @Param("auditStatus") String auditStatus,
+                       @Param("accountStatus") String accountStatus);
 }

@@ -17,13 +17,19 @@ const routes = [
         path: 'dashboard',
         name: 'dashboard',
         component: () => import('@/views/DashboardView.vue'),
-        meta: { title: '数据概览', icon: 'DataLine' }
+        meta: { title: '全局工作台', icon: 'Odometer' }
+      },
+      {
+        path: 'accounts',
+        name: 'accounts',
+        component: () => import('@/views/AccountsView.vue'),
+        meta: { title: '运营人员账号', icon: 'User' }
       },
       {
         path: 'users',
         name: 'users',
         component: () => import('@/views/UserView.vue'),
-        meta: { title: '账号审核', icon: 'UserFilled' }
+        meta: { title: '业主账号', icon: 'UserFilled' }
       },
       {
         path: 'rooms',
@@ -32,16 +38,28 @@ const routes = [
         meta: { title: '楼宇房间', icon: 'OfficeBuilding' }
       },
       {
-        path: 'applications',
-        name: 'applications',
-        component: () => import('@/views/ApplicationView.vue'),
-        meta: { title: '入住审批', icon: 'Tickets' }
-      },
-      {
         path: 'access',
         name: 'access',
         component: () => import('@/views/AccessView.vue'),
-        meta: { title: '门禁权限', icon: 'Lock' }
+        meta: { title: '门禁区域', icon: 'Lock' }
+      },
+      {
+        path: 'knowledge',
+        name: 'knowledge',
+        component: () => import('@/views/KnowledgeView.vue'),
+        meta: { title: '咨询知识库', icon: 'ChatDotRound' }
+      },
+      {
+        path: 'applications',
+        name: 'applications',
+        component: () => import('@/views/ApplicationView.vue'),
+        meta: { title: '入住与退房监管', icon: 'Tickets' }
+      },
+      {
+        path: 'residents',
+        name: 'residents',
+        component: () => import('@/views/ResidentView.vue'),
+        meta: { title: '访客与车辆', icon: 'Van' }
       },
       {
         path: 'notices',
@@ -50,22 +68,28 @@ const routes = [
         meta: { title: '公告管理', icon: 'BellFilled' }
       },
       {
-        path: 'residents',
-        name: 'residents',
-        component: () => import('@/views/ResidentView.vue'),
-        meta: { title: '访客车辆', icon: 'Van' }
-      },
-      {
         path: 'statistics',
         name: 'statistics',
         component: () => import('@/views/StatisticsView.vue'),
-        meta: { title: '统计报表', icon: 'PieChart' }
+        meta: { title: '综合统计与数据分析', icon: 'PieChart' }
       },
       {
-        path: 'knowledge',
-        name: 'knowledge',
-        component: () => import('@/views/KnowledgeView.vue'),
-        meta: { title: '咨询知识库', icon: 'ChatDotRound' }
+        path: 'logs/login',
+        name: 'loginLogs',
+        component: () => import('@/views/LoginLogView.vue'),
+        meta: { title: '登录日志', icon: 'Document' }
+      },
+      {
+        path: 'logs/operation',
+        name: 'operationLogs',
+        component: () => import('@/views/OperationLogView.vue'),
+        meta: { title: '操作日志', icon: 'Tickets' }
+      },
+      {
+        path: 'finance',
+        name: 'finance',
+        component: () => import('@/views/FinanceView.vue'),
+        meta: { title: '收费规则与财务监管', icon: 'Money' }
       }
     ]
   },

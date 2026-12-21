@@ -11,6 +11,40 @@ export const accountStatusMap = {
   DISABLED: { label: '已停用', type: 'info' }
 }
 
+export const roleMap = {
+  ADMIN: { label: '系统管理员', type: 'danger' },
+  OPERATOR: { label: '公寓运营人员', type: 'primary' },
+  OWNER: { label: '业主', type: 'info' }
+}
+
+export const loginResultMap = {
+  SUCCESS: { label: '登录成功', type: 'success' },
+  FAILED: { label: '登录失败', type: 'danger' }
+}
+
+export const processResultMap = {
+  SUCCESS: { label: '成功', type: 'success' },
+  FAILED: { label: '失败', type: 'danger' }
+}
+
+export const bizModuleMap = {
+  USER: '账号管理',
+  ROOM: '房源管理',
+  APPLICATION: '申请审批',
+  ACCESS: '门禁权限',
+  NOTICE: '公告管理',
+  KNOWLEDGE: '咨询知识库',
+  RESIDENT: '访客与车辆',
+  STATISTICS: '统计报表'
+}
+
+export const failReasonMap = {
+  ACCOUNT_NOT_FOUND: '账号不存在',
+  PASSWORD_MISMATCH: '密码错误',
+  ACCOUNT_DISABLED: '账号已停用',
+  ROLE_MISMATCH: '登录入口与角色不符'
+}
+
 export const roomStatusMap = {
   VACANT: { label: '空置', type: 'success' },
   OCCUPIED: { label: '已入住', type: 'primary' },
