@@ -2,7 +2,7 @@
   <view class="page-body">
     <view class="tips">
       <text class="tips-title">注册说明</text>
-      <text class="tips-text">注册后需管理员审核身份，审核通过即可提交入住申请。</text>
+      <text class="tips-text">注册后需物业审核身份，审核通过即可提交入住申请。</text>
     </view>
 
     <view class="card">
@@ -99,7 +99,7 @@ async function handleSubmit() {
     })
     uni.showModal({
       title: '注册成功',
-      content: '账号已提交，需管理员审核通过后才能提交入住申请。现在去登录？',
+      content: '账号已提交，需物业审核通过后才能提交入住申请。现在去登录？',
       confirmText: '去登录',
       showCancel: false,
       success: () => backLogin()

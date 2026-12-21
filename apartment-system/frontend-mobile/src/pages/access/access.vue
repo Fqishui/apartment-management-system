@@ -2,7 +2,7 @@
   <view class="page-body">
     <view class="banner">
       <text class="banner-title">门禁授权</text>
-      <text class="banner-text">入住通过后，管理员按门禁区域为你配置权限，凭证有效期与入住保持一致。</text>
+      <text class="banner-text">入住通过后，物业按门禁区域为你配置权限，凭证有效期与入住保持一致。</text>
     </view>
 
     <view v-for="item in permissions" :key="item.id" class="perm-card">

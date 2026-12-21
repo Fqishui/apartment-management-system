@@ -5,7 +5,7 @@
         <div class="mark">寓</div>
         <div>
           <h2>业主注册</h2>
-          <p class="sub">注册后需管理员审核，审核通过即可申请入住</p>
+          <p class="sub">注册后需物业审核，审核通过即可申请入住</p>
         </div>
       </div>
 
@@ -108,7 +108,7 @@ async function submit() {
       realName: form.realName,
       phone: form.phone
     })
-    ElMessage.success('注册成功，请等待管理员审核')
+    ElMessage.success('注册成功，请等待物业审核')
     router.replace('/login')
   } catch (e) {
     // 错误提示已在请求拦截中统一处理

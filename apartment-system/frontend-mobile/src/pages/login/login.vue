@@ -84,17 +84,21 @@ async function handleLogin() {
   }
   loading.value = true
   try {
-    // role 固定传 OWNER，避免业主误登管理端
+    // role 固定传 OWNER，后端会校验登录入口与角色是否匹配
     const data = await login({
       username: form.username.trim(),
       password: form.password,
       role: 'OWNER'
     })
+    if (data.role !== 'OWNER') {
+      toast('该账号不是业主账号')
+      return
+    }
     setAuth(data)
     if (data.auditStatus !== 'APPROVED') {
       uni.showModal({
         title: '账号待审核',
-        content: data.auditTip || '账号尚未通过管理员审核，可先浏览房源，暂不能提交入住申请。',
+        content: data.auditTip || '账号尚未通过物业审核，可先浏览房源，暂不能提交入住申请。',
         showCancel: false,
         success: () => {
           uni.reLaunch({ url: '/pages/index/index' })

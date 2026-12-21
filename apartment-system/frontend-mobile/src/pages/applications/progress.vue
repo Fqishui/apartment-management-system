@@ -21,7 +21,7 @@
     <view class="card">
       <view class="card-title">审批进度</view>
       <view v-if="approvals.length === 0" class="waiting">
-        <text class="waiting-text">管理员正在处理你的申请，请耐心等待</text>
+        <text class="waiting-text">物业正在处理你的申请，请耐心等待</text>
       </view>
       <view v-for="(item, index) in approvals" :key="item.id" class="timeline-item">
         <view class="timeline-dot" :class="dotClass(item.processResult)" />
@@ -108,7 +108,7 @@ onLoad(async (options) => {
 })
 
 function stageText(stage) {
-  if (stage === 'REVIEW') return '管理员审核'
+  if (stage === 'REVIEW') return '物业审核'
   if (stage === 'COMPLETE') return '退房办结'
   return stage || '处理记录'
 }

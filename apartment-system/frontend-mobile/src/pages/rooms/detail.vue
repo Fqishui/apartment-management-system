@@ -43,7 +43,7 @@
       </view>
 
       <view class="tips" v-if="auditStatus && auditStatus !== 'APPROVED'">
-        <text class="tips-text">账号尚未通过审核，暂时无法提交入住申请，请联系管理员。</text>
+        <text class="tips-text">账号尚未通过审核，暂时无法提交入住申请，请联系物业。</text>
       </view>
       <view class="tips" v-else-if="room.useStatus !== 'VACANT'">
         <text class="tips-text">该房间当前不可申请，请选择其他空置房源。</text>
@@ -108,7 +108,7 @@ async function handleSubmit() {
     })
     uni.showModal({
       title: '提交成功',
-      content: '入住申请已提交，等待管理员审批，可在「申请」中查看进度。',
+      content: '入住申请已提交，等待物业审批，可在「申请」中查看进度。',
       showCancel: false,
       success: () => {
         uni.switchTab({ url: '/pages/applications/applications' })

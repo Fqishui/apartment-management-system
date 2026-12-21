@@ -177,7 +177,7 @@
         </el-form-item>
       </el-form>
       <div class="dialog-tip">
-        推荐结果不预留房源，提交后仍需管理员审批；审批通过并确认入住后生成入住记录与凭证。
+        推荐结果不预留房源，提交后仍需物业审批；审批通过并确认入住后生成入住记录与凭证。
       </div>
       <template #footer>
         <el-button @click="applyVisible = false">取消</el-button>
@@ -271,7 +271,7 @@ async function loadOptions() {
   }
 }
 
-/** 刷新账号审核状态，避免登录后管理员刚通过审核仍显示未认证 */
+/** 刷新账号审核状态，避免登录后物业刚通过审核仍显示未认证 */
 async function refreshProfile() {
   try {
     const profile = await getProfile()
@@ -369,7 +369,7 @@ async function submitApply() {
       remark: applyRemark.value,
       requestKey: newRequestKey('pc-rec')
     })
-    ElMessage.success('入住申请已提交，请等待管理员审批')
+    ElMessage.success('入住申请已提交，请等待物业审批')
     applyVisible.value = false
     router.push('/applications')
   } catch (e) {

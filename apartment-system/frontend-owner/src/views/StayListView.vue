@@ -98,7 +98,7 @@
           />
         </el-form-item>
       </el-form>
-      <div class="dialog-tip">提交后需管理员审批，审批通过后还需物业办结，入住状态才会变更。</div>
+      <div class="dialog-tip">提交后需物业审批，审批通过后还需物业办结，入住状态才会变更。</div>
       <template #footer>
         <el-button @click="checkoutVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitting" @click="submitCheckout">提交申请</el-button>
@@ -196,7 +196,7 @@ async function submitCheckout() {
       remark: checkoutRemark.value,
       requestKey: newRequestKey('pc-out')
     })
-    ElMessage.success('退房申请已提交，请等待管理员审批')
+    ElMessage.success('退房申请已提交，请等待物业审批')
     checkoutVisible.value = false
     await loadAll()
   } catch (e) {
