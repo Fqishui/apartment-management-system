@@ -89,6 +89,7 @@ const pendingCount = ref(0)
 
 const quickItems = [
   { text: '房源申请', icon: '🏢', bg: '#eaf1ff', url: '/pages/rooms/rooms' },
+  { text: '智能推荐', icon: '✨', bg: '#eef2ff', url: '/pages/recommend/recommend' },
   { text: '我的入住', icon: '🛏️', bg: '#e8f7ee', url: '/pages/stays/stays' },
   { text: '门禁授权', icon: '🔐', bg: '#fff4e5', url: '/pages/access/access' },
   { text: '访客预约', icon: '👥', bg: '#f3ecff', url: '/pages/resident/visitors' },

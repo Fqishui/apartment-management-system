@@ -77,6 +77,7 @@ const menus = [
   { path: '/stays', title: '我的入住', icon: 'House' },
   { path: '/applications', title: '我的申请', icon: 'Tickets' },
   { path: '/rooms', title: '房源中心', icon: 'OfficeBuilding' },
+  { path: '/recommend', title: '智能推荐', icon: 'MagicStick' },
   { path: '/access', title: '门禁授权', icon: 'Lock' },
   { path: '/notices', title: '公告通知', icon: 'BellFilled' },
   { path: '/visitors', title: '访客预约', icon: 'User' },

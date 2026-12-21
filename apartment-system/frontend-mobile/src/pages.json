@@ -34,6 +34,12 @@
       }
     },
     {
+      "path": "pages/recommend/recommend",
+      "style": {
+        "navigationBarTitleText": "智能推荐"
+      }
+    },
+    {
       "path": "pages/applications/applications",
       "style": {
         "navigationBarTitleText": "我的申请",

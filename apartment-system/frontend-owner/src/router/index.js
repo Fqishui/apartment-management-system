@@ -44,6 +44,12 @@ const routes = [
         meta: { title: '房源中心', icon: 'OfficeBuilding' }
       },
       {
+        path: 'recommend',
+        name: 'recommend',
+        component: () => import('@/views/RecommendView.vue'),
+        meta: { title: '智能推荐', icon: 'MagicStick' }
+      },
+      {
         path: 'access',
         name: 'access',
         component: () => import('@/views/AccessView.vue'),

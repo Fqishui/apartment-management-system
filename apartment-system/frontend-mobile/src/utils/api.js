@@ -13,6 +13,10 @@ export const changePassword = (data) => put('/api/owner/password', data)
 export const listBuildings = () => get('/api/owner/buildings')
 export const pageRooms = (params) => get('/api/owner/rooms', params)
 
+// ---------- 智能推荐 ----------
+export const recommendationOptions = () => get('/api/owner/recommendations/options')
+export const recommendRooms = (data) => post('/api/owner/recommendations/rooms', data)
+
 // ---------- 入住 / 退房申请 ----------
 export const submitCheckIn = (data) => post('/api/owner/applications/check-in', data)
 export const submitCheckOut = (data) => post('/api/owner/applications/check-out', data)

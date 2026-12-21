@@ -17,6 +17,10 @@ export const downloadVoucher = (stayId) =>
 export const listBuildings = () => request.get('/api/owner/buildings')
 export const pageRooms = (params) => request.get('/api/owner/rooms', { params })
 
+// ---------- 智能推荐 ----------
+export const recommendationOptions = () => request.get('/api/owner/recommendations/options')
+export const recommendRooms = (data) => request.post('/api/owner/recommendations/rooms', data)
+
 // ---------- 申请 ----------
 export const pageApplications = (params) => request.get('/api/owner/applications', { params })
 export const applicationProgress = (id) => request.get(`/api/owner/applications/${id}/progress`)
