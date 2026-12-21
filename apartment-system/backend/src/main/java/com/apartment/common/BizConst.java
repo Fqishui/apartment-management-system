@@ -8,9 +8,10 @@ public final class BizConst {
     private BizConst() {
     }
 
-    /** 角色 */
+    /** 角色：系统管理员 / 公寓运营人员 / 业主 */
     public static final class Role {
         public static final String ADMIN = "ADMIN";
+        public static final String OPERATOR = "OPERATOR";
         public static final String OWNER = "OWNER";
 
         private Role() {

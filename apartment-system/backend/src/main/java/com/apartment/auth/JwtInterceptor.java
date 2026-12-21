@@ -12,7 +12,10 @@ import org.springframework.web.servlet.HandlerInterceptor;
 /**
  * 令牌校验拦截器：
  * 1. 解析 Authorization: Bearer xxx，写入 AuthContext；
- * 2. /api/admin/** 只允许管理员访问（前端隐藏按钮不算权限控制）；
+ * 2. 按接口前缀校验角色（前端隐藏按钮不算权限控制）：
+ *    /api/admin/**    仅 ADMIN；
+ *    /api/operator/** ADMIN 与 OPERATOR（管理员可全局督办物业业务）；
+ *    /api/owner/**    仅 OWNER；
  * 3. 请求结束后清空上下文，避免线程复用串号。
  */
 @Component
@@ -48,7 +51,15 @@ public class JwtInterceptor implements HandlerInterceptor {
         AuthContext.set(user);
 
         String uri = request.getRequestURI();
-        if (uri.startsWith("/api/admin") && !BizConst.Role.ADMIN.equals(user.getRole())) {
+        String role = user.getRole();
+        if (uri.startsWith("/api/admin") && !BizConst.Role.ADMIN.equals(role)) {
+            throw new BusinessException(ResultCode.FORBIDDEN);
+        }
+        if (uri.startsWith("/api/operator")
+                && !BizConst.Role.ADMIN.equals(role) && !BizConst.Role.OPERATOR.equals(role)) {
+            throw new BusinessException(ResultCode.FORBIDDEN);
+        }
+        if (uri.startsWith("/api/owner") && !BizConst.Role.OWNER.equals(role)) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
         return true;

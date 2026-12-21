@@ -17,13 +17,14 @@ INSERT INTO knowledge_category (id, category_code, category_name, display_order,
 (4, 'ACCESS',   '门禁与车辆', 4, 'ENABLED');
 
 -- ------------------------------------------------------------
--- 账号（1 个管理员 + 3 个业主）
+-- 账号（1 个系统管理员 + 1 个公寓运营人员 + 3 个业主）
 -- ------------------------------------------------------------
 INSERT INTO sys_account (id, username, password_hash, role, audit_status, account_status, display_name, created_at) VALUES
-(1, 'admin',    '$2b$10$f9hA4jFvPqQSsuB2tnEkY.PV8/zgnnglV3q/5gIxjmNMD2h6A5fke', 'ADMIN', 'APPROVED', 'ENABLED', '公寓管理员', '2026-02-20 09:00:00'),
-(4, 'zhangwei', '$2b$10$f9hA4jFvPqQSsuB2tnEkY.PV8/zgnnglV3q/5gIxjmNMD2h6A5fke', 'OWNER', 'APPROVED', 'ENABLED', '张伟',       '2026-02-22 10:12:00'),
-(5, 'lina',     '$2b$10$f9hA4jFvPqQSsuB2tnEkY.PV8/zgnnglV3q/5gIxjmNMD2h6A5fke', 'OWNER', 'APPROVED', 'ENABLED', '李娜',       '2026-02-25 14:30:00'),
-(6, 'wangqiang','$2b$10$f9hA4jFvPqQSsuB2tnEkY.PV8/zgnnglV3q/5gIxjmNMD2h6A5fke', 'OWNER', 'PENDING',  'ENABLED', '王强',       '2026-03-02 08:45:00');
+(1, 'admin',      '$2b$10$f9hA4jFvPqQSsuB2tnEkY.PV8/zgnnglV3q/5gIxjmNMD2h6A5fke', 'ADMIN',    'APPROVED', 'ENABLED', '公寓管理员', '2026-02-20 09:00:00'),
+(2, 'operator01', '$2b$10$f9hA4jFvPqQSsuB2tnEkY.PV8/zgnnglV3q/5gIxjmNMD2h6A5fke', 'OPERATOR', 'APPROVED', 'ENABLED', '公寓运营员', '2026-02-20 09:10:00'),
+(4, 'zhangwei',   '$2b$10$f9hA4jFvPqQSsuB2tnEkY.PV8/zgnnglV3q/5gIxjmNMD2h6A5fke', 'OWNER',    'APPROVED', 'ENABLED', '张伟',       '2026-02-22 10:12:00'),
+(5, 'lina',       '$2b$10$f9hA4jFvPqQSsuB2tnEkY.PV8/zgnnglV3q/5gIxjmNMD2h6A5fke', 'OWNER',    'APPROVED', 'ENABLED', '李娜',       '2026-02-25 14:30:00'),
+(6, 'wangqiang',  '$2b$10$f9hA4jFvPqQSsuB2tnEkY.PV8/zgnnglV3q/5gIxjmNMD2h6A5fke', 'OWNER',    'PENDING',  'ENABLED', '王强',       '2026-03-02 08:45:00');
 
 -- ------------------------------------------------------------
 -- 住户档案

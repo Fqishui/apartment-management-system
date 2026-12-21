@@ -13,6 +13,9 @@ logs/
 # 运行期生成的文件（凭证、报表导出等）
 **/backend/data/
 
+# 本地数据库备份
+**/sql/backup/
+
 # 编辑器与系统文件
 .idea/
 *.iml

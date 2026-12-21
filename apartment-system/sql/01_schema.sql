@@ -61,7 +61,7 @@ CREATE TABLE sys_account (
     id            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '账号编号',
     username      VARCHAR(50)  NOT NULL COMMENT '用户名',
     password_hash VARCHAR(100) NOT NULL COMMENT '口令加盐摘要（BCrypt）',
-    role          VARCHAR(16)  NOT NULL COMMENT '角色 ADMIN/OWNER',
+    role          VARCHAR(16)  NOT NULL COMMENT '角色 ADMIN/OPERATOR/OWNER',
     audit_status  VARCHAR(16)  NOT NULL DEFAULT 'PENDING' COMMENT '审核状态 PENDING/APPROVED/REJECTED',
     account_status VARCHAR(16) NOT NULL DEFAULT 'ENABLED' COMMENT '账号状态 ENABLED/DISABLED',
     display_name  VARCHAR(50)  NOT NULL COMMENT '显示名称',
@@ -71,7 +71,7 @@ CREATE TABLE sys_account (
     PRIMARY KEY (id),
     UNIQUE KEY uk_username (username),
     KEY idx_account_role_audit (role, audit_status),
-    CONSTRAINT ck_account_role CHECK (role IN ('ADMIN', 'OWNER')),
+    CONSTRAINT ck_account_role CHECK (role IN ('ADMIN', 'OPERATOR', 'OWNER')),
     CONSTRAINT ck_account_audit CHECK (audit_status IN ('PENDING', 'APPROVED', 'REJECTED')),
     CONSTRAINT ck_account_status CHECK (account_status IN ('ENABLED', 'DISABLED'))
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='账号信息表 D1';
