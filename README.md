@@ -60,6 +60,18 @@ sql/06_refund.sql        # 退款模块：退款申请/流水表，账单状态�
 
 连接配置位于 `backend/src/main/resources/application.yml`，默认读取环境变量 `MYSQL_USER`、`MYSQL_PASSWORD`，缺省为本机开发环境账号。
 
+### 演示数据一键重置
+
+`sql/07_demo_reset.sql` 可在演示或答辩前把库恢复到统一初始状态：清空账单、订单、流水、入住、申请、门禁、访客、车辆等交易数据，把房间恢复为空置，并用 seed 中已有账号重建 3 条在住记录、12 张账单（押金/上月房租已缴，当月房租与物业费待缴）、1 条待审批申请、1 条访客与 1 条车辆登记。脚本幂等，可反复执行；不动账号、楼栋、房间基础资料、收费标准、公告与知识库。
+
+```powershell
+Get-Content .\sql\07_demo_reset.sql -Raw -Encoding UTF8 | `
+  & "C:\ServBay\packages\mysql\8.4\bin\mysql.exe" -h 127.0.0.1 -P 3306 `
+    -uroot --password=你的数据库密码 -D apartment_management --default-character-set=utf8mb4
+```
+
+执行前建议先备份：`sql/backup/` 下已有历史备份，可用 `mysqldump --databases apartment_management --result-file=sql/backup/xxx.sql` 生成新备份。
+
 ## 五、启动步骤
 
 ### 1. 后端（8080）
