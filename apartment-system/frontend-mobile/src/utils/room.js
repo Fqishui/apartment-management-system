@@ -41,9 +41,15 @@ function roomCount(room) {
   return (seedOf(room) % 3) + 1
 }
 
+/** 按房间 id 取列表主图：申请页只有 roomId，没有完整房源对象时使用 */
+export function roomImageById(roomId) {
+  const seed = Math.abs(Number(roomId) || 0)
+  return ROOM_IMAGES[seed % IMAGE_TOTAL]
+}
+
 /** 列表主图：按房间 id 稳定映射 6 张图片 */
 export function roomImage(room) {
-  return ROOM_IMAGES[seedOf(room) % IMAGE_TOTAL]
+  return roomImageById(room && room.id)
 }
 
 /** 详情轮播：从不同起点取 4 张，避免所有房源首图相同 */

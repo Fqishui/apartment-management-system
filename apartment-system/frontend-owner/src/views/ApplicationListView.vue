@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="page app-page">
     <div class="page-head">
       <div>
         <h2 class="page-title">我的申请</h2>
@@ -8,8 +8,8 @@
       <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
     </div>
 
-    <div class="panel">
-      <div class="toolbar">
+    <section class="panel filter-panel">
+      <div class="filter-row">
         <el-select
           v-model="query.applicationType"
           placeholder="申请类型"
@@ -36,63 +36,67 @@
           查询
         </el-button>
         <el-button @click="handleReset">重置</el-button>
+
+        <span class="spacer"></span>
+        <span class="filter-count">共 <b>{{ total }}</b> 条申请</span>
       </div>
+    </section>
 
-      <el-table v-loading="loading" :data="list" stripe empty-text="暂无申请记录">
-        <el-table-column label="申请编号" width="110">
-          <template #default="{ row }">#{{ row.id }}</template>
-        </el-table-column>
+    <div v-loading="loading" class="app-body">
+      <div v-if="list.length" class="app-list">
+        <article v-for="row in list" :key="row.id" class="app-card">
+          <RoomThumb
+            class="app-cover"
+            :room-id="row.roomId"
+            :alt="roomTitle(row)"
+            ratio="4 / 3"
+          />
 
-        <el-table-column label="类型" width="120">
-          <template #default="{ row }">
-            <el-tag
-              :type="tagTypeOf(applicationTypeMap, row.applicationType)"
-              effect="light"
-              size="small"
-            >
-              {{ labelOf(applicationTypeMap, row.applicationType) }}
-            </el-tag>
-          </template>
-        </el-table-column>
+          <div class="app-main">
+            <div class="app-top">
+              <span
+                class="type-chip"
+                :class="`is-${tagTypeOf(applicationTypeMap, row.applicationType)}`"
+              >
+                {{ labelOf(applicationTypeMap, row.applicationType) }}
+              </span>
 
-        <el-table-column label="房源" min-width="150">
-          <template #default="{ row }">
-            {{ row.buildingName || '公寓' }} · {{ row.roomNumber || '-' }}
-          </template>
-        </el-table-column>
+              <span class="app-room">{{ roomTitle(row) }}</span>
 
-        <el-table-column label="状态" width="110">
-          <template #default="{ row }">
-            <el-tag
-              :type="tagTypeOf(applicationStatusMap, row.applicationStatus)"
-              effect="light"
-              size="small"
-            >
-              {{ labelOf(applicationStatusMap, row.applicationStatus) }}
-            </el-tag>
-          </template>
-        </el-table-column>
+              <span
+                class="status-chip"
+                :class="`is-${tagTypeOf(applicationStatusMap, row.applicationStatus)}`"
+              >
+                {{ labelOf(applicationStatusMap, row.applicationStatus) }}
+              </span>
+            </div>
 
-        <el-table-column label="申请说明" min-width="200" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.remark || '-' }}</template>
-        </el-table-column>
+            <p class="app-remark">{{ row.remark || '未填写申请说明' }}</p>
 
-        <el-table-column label="提交时间" width="170">
-          <template #default="{ row }">
-            {{ formatDateTime(row.submittedAt) }}
-          </template>
-        </el-table-column>
+            <div class="app-meta">
+              <span>申请编号 #{{ row.id }}</span>
+              <span class="meta-dot" aria-hidden="true"></span>
+              <span>提交 {{ formatDateTime(row.submittedAt) }}</span>
+            </div>
+          </div>
 
-        <el-table-column label="操作" width="110" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openProgress(row)">
+          <div class="app-side">
+            <el-button type="primary" plain size="small" @click="openProgress(row)">
               查看进度
             </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+          </div>
+        </article>
+      </div>
 
-      <div class="pager">
+      <div v-else-if="!loading" class="empty-block">
+        <div class="empty-icon">
+          <el-icon><Tickets /></el-icon>
+        </div>
+        <p class="empty-title">暂无申请记录</p>
+        <p class="empty-desc">提交入住或退房申请后，可以在这里查看处理状态与审批进度。</p>
+      </div>
+
+      <div v-if="list.length" class="pager">
         <el-pagination
           v-model:current-page="query.pageNum"
           v-model:page-size="query.pageSize"
@@ -106,81 +110,100 @@
     </div>
 
     <el-drawer v-model="drawerVisible" title="申请进度" size="480px">
-      <div v-loading="progressLoading">
+      <div v-loading="progressLoading" class="progress-body">
         <template v-if="progress">
-          <div v-if="progress.application" class="progress-head">
-            <div class="cell-main">
-              {{ labelOf(applicationTypeMap, progress.application.applicationType) }}
-              #{{ progress.application.id }}
+          <div v-if="progress.application" class="progress-card">
+            <RoomThumb
+              class="progress-cover"
+              :room-id="progress.application.roomId"
+              :alt="roomTitle(progress.application)"
+              ratio="4 / 3"
+            />
+
+            <div class="progress-info">
+              <p class="progress-room">{{ roomTitle(progress.application) }}</p>
+
+              <p class="progress-no">
+                {{ labelOf(applicationTypeMap, progress.application.applicationType) }}
+                · 申请编号 #{{ progress.application.id }}
+              </p>
+
+              <span
+                class="status-chip"
+                :class="`is-${tagTypeOf(applicationStatusMap, progress.application.applicationStatus)}`"
+              >
+                {{ labelOf(applicationStatusMap, progress.application.applicationStatus) }}
+              </span>
             </div>
-            <div class="cell-sub">
-              {{ progress.application.buildingName || '公寓' }}
-              ·
-              {{ progress.application.roomNumber || '-' }}
-            </div>
-            <el-tag
-              :type="tagTypeOf(applicationStatusMap, progress.application.applicationStatus)"
-              effect="light"
-              size="small"
-              class="head-tag"
-            >
-              {{ labelOf(applicationStatusMap, progress.application.applicationStatus) }}
-            </el-tag>
           </div>
 
-          <el-timeline
-            v-if="Array.isArray(progress.approvals) && progress.approvals.length > 0"
-            class="timeline"
-          >
-            <el-timeline-item
-              v-for="item in progress.approvals"
-              :key="item.id"
-              :timestamp="formatDateTime(item.processedAt)"
-              :type="timelineType(item.processResult)"
-              placement="top"
-            >
-              <div class="timeline-title">
-                {{ stageLabel(item.processStage) }} · {{ resultLabel(item.processResult) }}
-              </div>
-              <div class="timeline-opinion">
-                {{ item.opinion || '无处理意见' }}
-              </div>
-            </el-timeline-item>
-          </el-timeline>
+          <div class="block">
+            <p class="block-eyebrow">PROCESS · 审批进度</p>
 
-          <el-empty
-            v-else
-            description="暂无审批记录"
-            :image-size="70"
-          />
+            <ol v-if="approvals.length" class="timeline">
+              <li
+                v-for="item in approvals"
+                :key="item.id"
+                class="timeline-item"
+                :class="`is-${resultTone(item.processResult)}`"
+              >
+                <div class="timeline-node">
+                  <el-icon>
+                    <component :is="resultIcon(item.processResult)" />
+                  </el-icon>
+                </div>
 
-          <div v-if="progress.stay" class="stay-block">
-            <div class="block-title">关联入住</div>
-            <div class="cell-main">
-              {{ progress.stay.buildingName || '公寓' }} · {{ progress.stay.roomNumber || '-' }}
-            </div>
-            <div class="cell-sub">
-              入住时间：{{ formatDateTime(progress.stay.actualCheckinAt) }}
-            </div>
-            <div class="cell-sub">
-              入住状态：{{ labelOf(stayStatusMap, progress.stay.stayStatus) }}
-            </div>
+                <div class="timeline-body">
+                  <div class="timeline-head">
+                    <span class="timeline-title">
+                      {{ stageLabel(item.processStage) }} · {{ resultLabel(item.processResult) }}
+                    </span>
+                    <span class="timeline-time">{{ formatDateTime(item.processedAt) }}</span>
+                  </div>
+
+                  <blockquote v-if="item.opinion" class="timeline-opinion">
+                    {{ item.opinion }}
+                  </blockquote>
+                  <p v-else class="timeline-none">暂无处理意见</p>
+                </div>
+              </li>
+            </ol>
+
+            <p v-else class="timeline-empty">暂无审批记录</p>
+          </div>
+
+          <div v-if="progress.stay" class="block stay-block">
+            <p class="block-eyebrow">STAY · 关联入住</p>
+            <p class="stay-title">{{ roomTitle(progress.stay) }}</p>
+            <p class="stay-line">入住时间：{{ formatDateTime(progress.stay.actualCheckinAt) }}</p>
+            <p class="stay-line">入住状态：{{ labelOf(stayStatusMap, progress.stay.stayStatus) }}</p>
           </div>
         </template>
 
-        <el-empty
-          v-else-if="!progressLoading"
-          description="暂时无法获取申请进度，请关闭后重试"
-          :image-size="70"
-        />
+        <div v-else-if="!progressLoading" class="empty-block is-drawer">
+          <div class="empty-icon">
+            <el-icon><Tickets /></el-icon>
+          </div>
+          <p class="empty-title">暂时无法获取申请进度</p>
+          <p class="empty-desc">请关闭抽屉后重新打开，或稍后再试。</p>
+        </div>
       </div>
     </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { onMounted, onBeforeUnmount, reactive, ref } from 'vue'
-import { Refresh, Search } from '@element-plus/icons-vue'
+import { computed, onMounted, onBeforeUnmount, reactive, ref } from 'vue'
+import {
+  CircleCheck,
+  CircleCheckFilled,
+  CircleClose,
+  Clock,
+  Refresh,
+  Search,
+  Tickets
+} from '@element-plus/icons-vue'
+import RoomThumb from '@/components/RoomThumb.vue'
 import { pageApplications, applicationProgress } from '@/api'
 import {
   applicationStatusMap,
@@ -206,9 +229,17 @@ const drawerVisible = ref(false)
 const progressLoading = ref(false)
 const progress = ref(null)
 
+const approvals = computed(() =>
+  Array.isArray(progress.value?.approvals) ? progress.value.approvals : []
+)
+
 /** 请求序号：避免较早发出的详情请求覆盖用户当前打开的申请。 */
 let progressRequestId = 0
 let listRequestId = 0
+
+function roomTitle(row) {
+  return `${row?.buildingName || '公寓'} · ${row?.roomNumber || '-'}`
+}
 
 async function load() {
   const requestId = ++listRequestId
@@ -300,10 +331,19 @@ function resultLabel(result) {
   return map[result] || result || '处理中'
 }
 
-function timelineType(result) {
-  if (result === 'REJECTED') return 'danger'
-  if (result === 'APPROVED' || result === 'COMPLETED') return 'success'
-  return 'primary'
+/** 时间线节点状态色：与审批结果一一对应 */
+function resultTone(result) {
+  if (result === 'REJECTED') return 'rejected'
+  if (result === 'APPROVED') return 'approved'
+  if (result === 'COMPLETED') return 'completed'
+  return 'pending'
+}
+
+function resultIcon(result) {
+  if (result === 'REJECTED') return CircleClose
+  if (result === 'APPROVED') return CircleCheck
+  if (result === 'COMPLETED') return CircleCheckFilled
+  return Clock
 }
 
 onMounted(load)
@@ -316,51 +356,451 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.progress-head {
-  padding: 14px 16px;
-  border-radius: 10px;
-  background: #f7f9fd;
-  margin-bottom: 18px;
+.app-page {
+  --warm: #e07c35;
+  --warm-soft: #fdf3e9;
+  --ink: #20262f;
+  --ink-soft: #6f7b8c;
 }
 
-.head-tag {
-  margin-top: 10px;
+/* 筛选区 */
+.filter-panel {
+  margin-bottom: 16px;
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.filter-row .spacer {
+  flex: 1;
+}
+
+.filter-count {
+  color: var(--ink-soft);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.filter-count b {
+  margin: 0 2px;
+  color: var(--warm);
+  font-size: 16px;
+}
+
+/* 申请卡片列表 */
+.app-body {
+  min-height: 140px;
+}
+
+.app-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.app-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px 12px 12px;
+  border: 1px solid rgba(31, 45, 61, 0.07);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(28, 42, 68, 0.045);
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+}
+
+.app-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(224, 124, 53, 0.22);
+  box-shadow: 0 12px 26px rgba(28, 42, 68, 0.1);
+}
+
+.app-cover {
+  flex: 0 0 128px;
+  width: 128px;
+  border-radius: 12px;
+}
+
+.app-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.app-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-room {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 15.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.type-chip {
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.type-chip.is-primary {
+  background: #eef4fd;
+  color: #2f63f2;
+}
+
+.type-chip.is-warning {
+  background: var(--warm-soft);
+  color: #b8692c;
+}
+
+.type-chip.is-success {
+  background: #eaf7ef;
+  color: #2f8f5b;
+}
+
+.type-chip.is-danger {
+  background: #fdeeee;
+  color: #c0504d;
+}
+
+.type-chip.is-info {
+  background: #f1f4f9;
+  color: #6b7a90;
+}
+
+.status-chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.status-chip.is-warning {
+  background: var(--warm-soft);
+  color: #b8692c;
+  box-shadow: inset 0 0 0 1px rgba(224, 124, 53, 0.22);
+}
+
+.status-chip.is-success {
+  background: #eaf7ef;
+  color: #2f8f5b;
+  box-shadow: inset 0 0 0 1px rgba(67, 179, 121, 0.22);
+}
+
+.status-chip.is-danger {
+  background: #fdeeee;
+  color: #c0504d;
+  box-shadow: inset 0 0 0 1px rgba(192, 80, 77, 0.2);
+}
+
+.status-chip.is-info {
+  background: #f1f4f9;
+  color: #6b7a90;
+  box-shadow: inset 0 0 0 1px rgba(107, 122, 144, 0.16);
+}
+
+.status-chip.is-primary {
+  background: #eef4fd;
+  color: #2f63f2;
+  box-shadow: inset 0 0 0 1px rgba(47, 99, 242, 0.18);
+}
+
+.app-remark {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 8px 0 0;
+  color: #5d6878;
+  font-size: 13px;
+  line-height: 1.7;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.app-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: #9aa4b3;
+  font-size: 12px;
+}
+
+.meta-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #c3cad6;
+}
+
+.app-side {
+  flex-shrink: 0;
+}
+
+/* 进度抽屉 */
+.progress-body {
+  min-height: 180px;
+}
+
+.progress-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid rgba(31, 45, 61, 0.07);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff, #fcfbf9);
+}
+
+.progress-cover {
+  flex: 0 0 104px;
+  width: 104px;
+}
+
+.progress-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.progress-room {
+  overflow: hidden;
+  margin: 0 0 4px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.progress-no {
+  margin: 0 0 8px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.block {
+  margin-top: 20px;
+}
+
+.block-eyebrow {
+  margin: 0 0 12px;
+  color: #a3acba;
+  font-size: 11px;
+  letter-spacing: 1.4px;
 }
 
 .timeline {
-  padding-left: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-item {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.timeline-item:last-child {
+  padding-bottom: 0;
+}
+
+.timeline-item:last-child::before {
+  display: none;
+}
+
+/* 节点之间的纵向连线，铺满当前节点到下一节点之间的留白 */
+.timeline-item::before {
+  position: absolute;
+  top: 30px;
+  bottom: 0;
+  left: 13px;
+  width: 2px;
+  background: rgba(31, 45, 61, 0.09);
+  content: '';
+}
+
+.timeline-node {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 15px;
+}
+
+.timeline-item.is-approved .timeline-node {
+  background: #eaf7ef;
+  color: #2f8f5b;
+}
+
+.timeline-item.is-rejected .timeline-node {
+  background: #fdeeee;
+  color: #c0504d;
+}
+
+.timeline-item.is-completed .timeline-node {
+  background: #eef4fd;
+  color: #2f63f2;
+}
+
+.timeline-item.is-pending .timeline-node {
+  background: #f1f4f9;
+  color: #8b96a6;
+}
+
+.timeline-body {
+  min-width: 0;
+  flex: 1;
+  padding-top: 3px;
+}
+
+.timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .timeline-title {
+  color: var(--ink);
   font-size: 14px;
   font-weight: 600;
 }
 
+.timeline-time {
+  color: #9aa4b3;
+  font-size: 12px;
+}
+
 .timeline-opinion {
-  margin-top: 4px;
+  margin: 8px 0 0;
+  padding: 9px 12px;
+  border-left: 3px solid rgba(224, 124, 53, 0.4);
+  border-radius: 0 8px 8px 0;
+  background: #fbf8f4;
+  color: #5d6878;
   font-size: 13px;
-  color: var(--text-sub);
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
-.stay-block {
-  margin-top: 18px;
-  padding: 14px 16px;
-  border: 1px solid #e6ecf7;
-  border-radius: 10px;
+.timeline-none {
+  margin: 8px 0 0;
+  color: #a3acba;
+  font-size: 12.5px;
 }
 
-.block-title {
+.timeline-empty {
+  margin: 0;
+  padding: 20px 0;
+  color: #9aa4b3;
   font-size: 13px;
-  color: var(--text-sub);
+  text-align: center;
+}
+
+.stay-block {
+  padding: 14px 16px;
+  border: 1px dashed rgba(31, 45, 61, 0.12);
+  border-radius: 12px;
+  background: #fcfcfd;
+}
+
+.stay-block .block-eyebrow {
   margin-bottom: 8px;
 }
 
-@media (max-width: 600px) {
-  .toolbar {
+.stay-title {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.stay-line {
+  margin: 2px 0;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+/* 空状态 */
+.empty-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 56px 16px;
+  text-align: center;
+}
+
+.empty-block.is-drawer {
+  padding: 40px 12px;
+}
+
+.empty-icon {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border-radius: 18px;
+  background: var(--warm-soft);
+  color: var(--warm);
+  font-size: 24px;
+}
+
+.empty-title {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.empty-desc {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 760px) {
+  .filter-row .spacer {
+    display: none;
+  }
+
+  .app-card {
+    align-items: flex-start;
     flex-wrap: wrap;
+  }
+
+  .app-cover {
+    flex-basis: 92px;
+    width: 92px;
+  }
+
+  .app-side {
+    width: 100%;
+  }
+
+  .app-side :deep(.el-button) {
+    width: 100%;
   }
 
   .pager {

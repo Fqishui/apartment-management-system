@@ -55,11 +55,17 @@ function pick(list, id) {
   return list[(id > 0 ? id - 1 : 0) % list.length]
 }
 
-/** 按房源 id 稳定映射到 6 张实景图，id 为 1 时对应 room-1.jpg */
-export function roomImageOf(room) {
-  const id = idOf(room)
+/** 按 roomId 稳定映射到 6 张实景图，roomId 为 1 时对应 room-1.jpg */
+export function roomImageById(roomId) {
+  const raw = Number(roomId)
+  const id = Number.isFinite(raw) ? Math.abs(Math.trunc(raw)) : 0
   const index = ((id > 0 ? id - 1 : 0) % IMAGE_COUNT) + 1
   return `/images/rooms/room-${index}.jpg`
+}
+
+/** 按房源对象稳定映射到 6 张实景图，id 为 1 时对应 room-1.jpg */
+export function roomImageOf(room) {
+  return roomImageById(idOf(room))
 }
 
 /** 从户型文案中拆出户型名与面积，如「一室一厅 / 38㎡」 */

@@ -1,5 +1,5 @@
 <template>
-  <view class="page-body">
+  <view class="apps-page">
     <!-- 顶部操作 -->
     <view class="top-bar">
       <view>
@@ -9,52 +9,65 @@
       <view class="checkout-btn" @click="openCheckout">申请退房</view>
     </view>
 
-    <!-- 状态筛选 -->
-    <scroll-view scroll-x class="status-scroll">
-      <view class="status-row">
+    <!-- 筛选：状态胶囊 / 类型胶囊 -->
+    <view class="filter-card">
+      <scroll-view scroll-x class="pill-scroll">
+        <view class="pill-line">
+          <view
+            v-for="item in statusFilters"
+            :key="item.value"
+            class="pill"
+            :class="statusFilter === item.value ? 'pill-active' : 'pill-normal'"
+            @click="changeStatus(item.value)"
+          >
+            {{ item.label }}
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="pill-line pill-line--type">
         <view
-          v-for="item in statusFilters"
+          v-for="item in typeFilters"
           :key="item.value"
-          class="chip"
-          :class="statusFilter === item.value ? 'chip-active' : 'chip-normal'"
-          @click="changeStatus(item.value)"
+          class="pill pill--sm"
+          :class="typeFilter === item.value ? 'pill-active' : 'pill-normal'"
+          @click="changeType(item.value)"
         >
           {{ item.label }}
         </view>
       </view>
-    </scroll-view>
-
-    <!-- 类型筛选 -->
-    <view class="type-row">
-      <text
-        v-for="item in typeFilters"
-        :key="item.value"
-        class="type-item"
-        :class="typeFilter === item.value ? 'type-active' : ''"
-        @click="changeType(item.value)"
-      >
-        {{ item.label }}
-      </text>
     </view>
 
-    <!-- 申请列表 -->
+    <view class="list-count" v-if="applications.length > 0">
+      <text class="count-label">共</text>
+      <text class="count-num">{{ total }}</text>
+      <text class="count-label">条申请记录</text>
+    </view>
+
+    <!-- 申请列表：左侧房源图 + 右侧标签/标题/状态/时间 -->
     <view v-for="item in applications" :key="item.id" class="app-card" @click="openProgress(item.id)">
-      <view class="row-between">
-        <view class="row">
-          <status-tag
-            :text="labelOf(applicationTypeMap, item.applicationType)"
-            :type="typeOf(applicationTypeMap, item.applicationType)"
-          />
+      <view class="card-main">
+        <image class="app-thumb" :src="imageOf(item)" mode="aspectFill" />
+        <view class="app-info">
+          <view class="tag-line">
+            <status-tag
+              :text="labelOf(applicationTypeMap, item.applicationType)"
+              :type="typeOf(applicationTypeMap, item.applicationType)"
+            />
+          </view>
           <text class="app-room">{{ item.buildingName }} · {{ item.roomNumber }}</text>
+          <view class="info-foot">
+            <status-tag
+              :text="labelOf(applicationStatusMap, item.applicationStatus)"
+              :type="typeOf(applicationStatusMap, item.applicationStatus)"
+            />
+            <text class="app-time">{{ formatDateTime(item.submittedAt) }}</text>
+          </view>
         </view>
-        <status-tag
-          :text="labelOf(applicationStatusMap, item.applicationStatus)"
-          :type="typeOf(applicationStatusMap, item.applicationStatus)"
-        />
       </view>
-      <text class="app-remark" v-if="item.remark">说明：{{ item.remark }}</text>
+
       <view class="app-foot">
-        <text class="app-time">提交于 {{ formatDateTime(item.submittedAt) }}</text>
+        <text class="app-remark">{{ item.remark ? `说明：${item.remark}` : '未填写申请说明' }}</text>
         <text class="app-link">查看进度 ›</text>
       </view>
     </view>
@@ -116,6 +129,7 @@ import {
   typeOf
 } from '@/utils/dict'
 import { formatDateTime, makeRequestKey } from '@/utils/format'
+import { roomImageById } from '@/utils/room'
 
 const applications = ref([])
 const total = ref(0)
@@ -169,6 +183,11 @@ function changeStatus(value) {
 function changeType(value) {
   typeFilter.value = value
   reload()
+}
+
+/** 房源图：按 roomId 稳定映射，退房申请等缺 roomId 时退回申请 id */
+function imageOf(item) {
+  return roomImageById(item.roomId || item.id)
 }
 
 async function reload() {
@@ -249,6 +268,14 @@ async function submitCheckout() {
 </script>
 
 <style scoped>
+.apps-page {
+  /* 与房源页一致的暖白底色；扣除原生导航栏与底部 tabBar 高度 */
+  min-height: calc(100vh - var(--window-top, 0px) - var(--window-bottom, 0px));
+  background: #f8f4ef;
+  padding: 24rpx 24rpx 48rpx;
+}
+
+/* ---------- 顶部操作 ---------- */
 .top-bar {
   display: flex;
   align-items: center;
@@ -260,6 +287,7 @@ async function submitCheckout() {
   display: block;
   font-size: 36rpx;
   font-weight: 700;
+  color: #1f2430;
 }
 
 .top-sub {
@@ -270,97 +298,169 @@ async function submitCheckout() {
 }
 
 .checkout-btn {
-  background: #eef3ff;
-  color: #2b6df6;
+  background: #fff1e3;
+  color: #ea580c;
   font-size: 25rpx;
   padding: 14rpx 24rpx;
   border-radius: 999rpx;
 }
 
-.status-scroll {
-  white-space: nowrap;
-  margin-bottom: 12rpx;
-}
-
-.status-row {
-  display: flex;
-  gap: 16rpx;
-  padding-bottom: 8rpx;
-}
-
-.status-row .chip {
-  padding: 12rpx 28rpx;
-  margin-right: 0;
-}
-
-.type-row {
-  display: flex;
-  gap: 32rpx;
-  margin: 8rpx 4rpx 20rpx;
-}
-
-.type-item {
-  font-size: 25rpx;
-  color: #8a90a2;
-  padding-bottom: 8rpx;
-  border-bottom: 4rpx solid transparent;
-}
-
-.type-active {
-  color: #2b6df6;
-  font-weight: 600;
-  border-bottom-color: #2b6df6;
-}
-
-.app-card {
+/* ---------- 筛选胶囊 ---------- */
+.filter-card {
   background: #ffffff;
   border-radius: 20rpx;
-  padding: 26rpx;
+  padding: 20rpx 0 16rpx;
+  box-shadow: 0 6rpx 20rpx rgba(120, 90, 60, 0.06);
+}
+
+.pill-scroll {
+  white-space: nowrap;
+}
+
+.pill-line {
+  display: flex;
+  /* 内容宽度自适应，保证横向可滑动时胶囊不被压缩 */
+  width: max-content;
+  gap: 14rpx;
+  padding: 4rpx 20rpx;
+}
+
+.pill-line--type {
+  margin-top: 12rpx;
+}
+
+.pill {
+  flex-shrink: 0;
+  padding: 12rpx 28rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  line-height: 1.4;
+}
+
+.pill--sm {
+  padding: 10rpx 24rpx;
+  font-size: 23rpx;
+}
+
+.pill-active {
+  background: linear-gradient(135deg, #f97316, #fb923c);
+  color: #ffffff;
+  box-shadow: 0 6rpx 16rpx rgba(249, 115, 22, 0.22);
+}
+
+.pill-normal {
+  background: #f4efe8;
+  color: #6b6155;
+}
+
+/* ---------- 数量提示 ---------- */
+.list-count {
+  display: flex;
+  align-items: baseline;
+  margin: 22rpx 4rpx 14rpx;
+}
+
+.count-label {
+  font-size: 24rpx;
+  color: #8a90a2;
+}
+
+.count-num {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #f97316;
+  margin: 0 6rpx;
+}
+
+/* ---------- 申请卡片 ---------- */
+.app-card {
+  background: #ffffff;
+  border-radius: 22rpx;
+  padding: 24rpx;
   margin-bottom: 20rpx;
-  box-shadow: 0 6rpx 20rpx rgba(31, 36, 48, 0.04);
+  box-shadow: 0 8rpx 24rpx rgba(120, 90, 60, 0.07);
+}
+
+.card-main {
+  display: flex;
+  align-items: flex-start;
+}
+
+.app-thumb {
+  flex-shrink: 0;
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 16rpx;
+  background: #f0ece6;
+}
+
+.app-info {
+  flex: 1;
+  min-width: 0;
+  margin-left: 20rpx;
+}
+
+.tag-line {
+  display: flex;
+  align-items: center;
 }
 
 .app-room {
-  font-size: 28rpx;
-  font-weight: 600;
-  margin-left: 12rpx;
+  display: block;
+  margin-top: 10rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1f2430;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.app-remark {
-  display: block;
-  margin-top: 16rpx;
-  font-size: 24rpx;
-  color: #5a6072;
-  line-height: 1.6;
+.info-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12rpx;
+}
+
+.app-time {
+  font-size: 22rpx;
+  color: #9a9188;
 }
 
 .app-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   margin-top: 18rpx;
   padding-top: 16rpx;
-  border-top: 1rpx solid #f2f4f8;
+  border-top: 1rpx solid #f3ece3;
 }
 
-.app-time {
-  font-size: 22rpx;
-  color: #9aa1b3;
+.app-remark {
+  flex: 1;
+  min-width: 0;
+  font-size: 23rpx;
+  color: #8a90a2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .app-link {
+  flex-shrink: 0;
+  margin-left: 16rpx;
   font-size: 24rpx;
-  color: #2b6df6;
+  color: #ea580c;
 }
 
 .loading-text {
   text-align: center;
-  color: #9aa1b3;
+  color: #9a9188;
   font-size: 24rpx;
   padding: 24rpx 0;
 }
 
-/* 弹层 */
+/* ---------- 弹层 ---------- */
 .mask {
   position: fixed;
   inset: 0;
@@ -408,15 +508,15 @@ async function submitCheckout() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border: 2rpx solid #eef0f5;
+  border: 2rpx solid #f1eae1;
   border-radius: 16rpx;
   padding: 20rpx 24rpx;
   margin-bottom: 16rpx;
 }
 
 .stay-option--active {
-  border-color: #2b6df6;
-  background: #f7faff;
+  border-color: #f97316;
+  background: #fff8f1;
 }
 
 .stay-option-title {
@@ -440,8 +540,8 @@ async function submitCheckout() {
 }
 
 .radio--on {
-  border-color: #2b6df6;
-  background: radial-gradient(circle, #2b6df6 0%, #2b6df6 45%, #ffffff 48%);
+  border-color: #f97316;
+  background: radial-gradient(circle, #f97316 0%, #f97316 45%, #ffffff 48%);
 }
 
 .sheet-submit {
