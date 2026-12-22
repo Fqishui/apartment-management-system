@@ -1,31 +1,40 @@
-<template>
+﻿<template>
   <view class="page-body">
-    <view class="banner">
-      <text class="banner-title">访客预约</text>
-      <text class="banner-text">提交后由物业确认，访客凭预约信息到访登记。</text>
-      <view class="banner-btn" @click="openForm">＋ 新增预约</view>
+    <view class="hero">
+      <image class="hero-img" src="/static/life/visitor.jpg" mode="aspectFill" />
+      <view class="hero-veil" />
+      <view class="hero-inner">
+        <text class="hero-eyebrow">VISITOR SERVICES</text>
+        <text class="hero-title">访客预约</text>
+        <text class="hero-sub">提交后由物业确认，访客凭预约信息到岗亭登记</text>
+        <view class="hero-btn" @click="openForm">＋ 新增预约</view>
+      </view>
     </view>
 
     <view v-for="item in visitors" :key="item.id" class="record-card">
-      <view class="row-between">
-        <text class="record-title">{{ item.visitorName }}</text>
-        <status-tag :text="labelOf(recordStatusMap, item.recordStatus)" :type="typeOf(recordStatusMap, item.recordStatus)" />
-      </view>
-      <view class="field">
-        <text class="field-label">联系电话</text>
-        <text class="field-value">{{ item.visitorPhone }}</text>
-      </view>
-      <view class="field">
-        <text class="field-label">到访时间</text>
-        <text class="field-value">{{ formatDateTime(item.expectedArriveAt) }}</text>
-      </view>
-      <view class="field">
-        <text class="field-label">来访事由</text>
-        <text class="field-value">{{ item.visitReason || '-' }}</text>
-      </view>
-      <view class="record-foot">
-        <text class="record-room">{{ item.buildingName }} · {{ item.roomNumber }}</text>
-        <text v-if="item.recordStatus === 'SUBMITTED'" class="cancel-link" @click="handleCancel(item)">取消预约</text>
+      <image class="card-cover" src="/static/life/visitor.jpg" mode="aspectFill" />
+
+      <view class="card-main">
+        <view class="row-between">
+          <text class="record-title">{{ item.visitorName }}</text>
+          <status-tag :text="labelOf(recordStatusMap, item.recordStatus)" :type="typeOf(recordStatusMap, item.recordStatus)" />
+        </view>
+        <view class="field">
+          <text class="field-label">联系电话</text>
+          <text class="field-value">{{ item.visitorPhone }}</text>
+        </view>
+        <view class="field">
+          <text class="field-label">到访时间</text>
+          <text class="field-value">{{ formatDateTime(item.expectedArriveAt) }}</text>
+        </view>
+        <view class="field">
+          <text class="field-label">来访事由</text>
+          <text class="field-value">{{ item.visitReason || '-' }}</text>
+        </view>
+        <view class="record-foot">
+          <text class="record-room">{{ item.buildingName }} · {{ item.roomNumber }}</text>
+          <text v-if="item.recordStatus === 'SUBMITTED'" class="cancel-link" @click="handleCancel(item)">取消预约</text>
+        </view>
       </view>
     </view>
 
@@ -223,53 +232,106 @@ function handleCancel(item) {
 </script>
 
 <style scoped>
-.banner {
-  background: linear-gradient(150deg, #2b6df6, #4f8bff);
-  border-radius: 20rpx;
-  padding: 28rpx 30rpx;
-  margin-bottom: 24rpx;
-  color: #ffffff;
+.hero {
   position: relative;
+  overflow: hidden;
+  height: 290rpx;
+  margin-bottom: 24rpx;
+  border-radius: 24rpx;
+  background: #3a4436;
+  box-shadow: 0 16rpx 32rpx rgba(34, 42, 30, 0.18);
 }
 
-.banner-title {
-  display: block;
-  font-size: 32rpx;
-  font-weight: 700;
-}
-
-.banner-text {
-  display: block;
-  margin-top: 10rpx;
-  font-size: 23rpx;
-  color: rgba(255, 255, 255, 0.85);
-  line-height: 1.6;
-  padding-right: 160rpx;
-}
-
-.banner-btn {
+.hero-img {
   position: absolute;
-  right: 26rpx;
-  bottom: 28rpx;
-  background: rgba(255, 255, 255, 0.22);
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-veil {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(100deg, rgba(22, 28, 20, 0.9) 0%, rgba(30, 38, 26, 0.62) 52%, rgba(30, 38, 26, 0.22) 100%);
+}
+
+.hero-inner {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 32rpx;
+}
+
+.hero-eyebrow {
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 19rpx;
+  font-weight: 700;
+  letter-spacing: 3rpx;
+}
+
+.hero-title {
+  margin-top: 8rpx;
+  color: #ffffff;
+  font-size: 44rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+}
+
+.hero-sub {
+  margin-top: 10rpx;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 23rpx;
+  line-height: 1.6;
+}
+
+.hero-btn {
+  align-self: flex-start;
+  margin-top: 20rpx;
+  padding: 10rpx 24rpx;
   border: 1rpx solid rgba(255, 255, 255, 0.5);
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
   font-size: 24rpx;
-  padding: 10rpx 20rpx;
-  border-radius: 999rpx;
 }
 
 .record-card {
-  background: #ffffff;
-  border-radius: 20rpx;
-  padding: 26rpx;
+  overflow: hidden;
   margin-bottom: 20rpx;
+  border-radius: 20rpx;
+  background: #ffffff;
   box-shadow: 0 6rpx 20rpx rgba(31, 36, 48, 0.04);
 }
 
+.card-cover {
+  display: block;
+  width: 100%;
+  height: 260rpx;
+  background: #eceff4;
+}
+
+.card-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 20rpx 22rpx 16rpx;
+}
+
 .record-title {
+  flex: 1;
+  overflow: hidden;
+  margin-right: 16rpx;
+  color: #1f2430;
   font-size: 30rpx;
   font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .record-foot {
