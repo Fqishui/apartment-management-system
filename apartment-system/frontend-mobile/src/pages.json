@@ -24,7 +24,8 @@
     {
       "path": "pages/rooms/rooms",
       "style": {
-        "navigationBarTitleText": "可申请房源"
+        "navigationBarTitleText": "可申请房源",
+        "enablePullDownRefresh": true
       }
     },
     {
@@ -50,6 +51,25 @@
       "path": "pages/applications/progress",
       "style": {
         "navigationBarTitleText": "申请进度"
+      }
+    },
+    {
+      "path": "pages/bills/index",
+      "style": {
+        "navigationBarTitleText": "缴费中心",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/bills/detail",
+      "style": {
+        "navigationBarTitleText": "账单详情"
+      }
+    },
+    {
+      "path": "pages/bills/records",
+      "style": {
+        "navigationBarTitleText": "缴费记录"
       }
     },
     {
@@ -128,6 +148,10 @@
       {
         "pagePath": "pages/applications/applications",
         "text": "申请"
+      },
+      {
+        "pagePath": "pages/bills/index",
+        "text": "缴费"
       },
       {
         "pagePath": "pages/notices/notices",

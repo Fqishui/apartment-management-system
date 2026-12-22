@@ -18,7 +18,9 @@ export function daysFrom(value) {
   if (!value) {
     return 0
   }
-  const start = new Date(String(value).replace(/-/g, '/'))
+  // 后端时间可能形如 2026-03-02T09:30:00，需先去掉 T 再替换分隔符，否则日期解析失败
+  const normalized = String(value).replace('T', ' ').replace(/-/g, '/')
+  const start = new Date(normalized)
   if (Number.isNaN(start.getTime())) {
     return 0
   }

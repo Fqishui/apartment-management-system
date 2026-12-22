@@ -73,6 +73,8 @@ const activeStayCount = ref(0)
 const validPermissionCount = ref(0)
 
 const menus = [
+  { text: '缴费中心', icon: '🧾', url: '/pages/bills/index', tab: true },
+  { text: '缴费记录', icon: '📑', url: '/pages/bills/records' },
   { text: '我的入住', icon: '🛏️', url: '/pages/stays/stays' },
   { text: '可申请房源', icon: '🏢', url: '/pages/rooms/rooms' },
   { text: '门禁授权', icon: '🔐', url: '/pages/access/access' },

@@ -23,67 +23,169 @@ const routes = [
         path: 'dashboard',
         name: 'dashboard',
         component: () => import('@/views/DashboardView.vue'),
-        meta: { title: '我的工作台', icon: 'HomeFilled' }
+        meta: {
+          title: '我的工作台',
+          icon: 'HomeFilled',
+          menuGroup: '工作台',
+          menuOrder: 1,
+          showInMenu: true
+        }
       },
       {
         path: 'stays',
         name: 'stays',
         component: () => import('@/views/StayListView.vue'),
-        meta: { title: '我的入住', icon: 'House' }
+        meta: {
+          title: '我的入住',
+          icon: 'House',
+          menuGroup: '我的房屋',
+          menuOrder: 1,
+          showInMenu: true
+        }
       },
       {
         path: 'applications',
         name: 'applications',
         component: () => import('@/views/ApplicationListView.vue'),
-        meta: { title: '我的申请', icon: 'Tickets' }
+        meta: {
+          title: '我的申请',
+          icon: 'Tickets',
+          menuGroup: '业务办理',
+          menuOrder: 1,
+          showInMenu: true
+        }
       },
       {
         path: 'rooms',
         name: 'rooms',
         component: () => import('@/views/RoomListView.vue'),
-        meta: { title: '房源中心', icon: 'OfficeBuilding' }
+        meta: {
+          title: '房源中心',
+          icon: 'OfficeBuilding',
+          menuGroup: '我的房屋',
+          menuOrder: 2,
+          showInMenu: true
+        }
       },
       {
         path: 'recommend',
         name: 'recommend',
         component: () => import('@/views/RecommendView.vue'),
-        meta: { title: '智能推荐', icon: 'MagicStick' }
+        meta: {
+          title: '智能推荐',
+          icon: 'MagicStick',
+          menuGroup: '我的房屋',
+          menuOrder: 3,
+          showInMenu: true
+        }
       },
       {
         path: 'access',
         name: 'access',
         component: () => import('@/views/AccessView.vue'),
-        meta: { title: '门禁授权', icon: 'Lock' }
+        meta: {
+          title: '门禁授权',
+          icon: 'Lock',
+          menuGroup: '生活服务',
+          menuOrder: 1,
+          showInMenu: true
+        }
       },
       {
         path: 'notices',
         name: 'notices',
         component: () => import('@/views/NoticeView.vue'),
-        meta: { title: '公告通知', icon: 'BellFilled' }
+        meta: {
+          title: '公告通知',
+          icon: 'BellFilled',
+          menuGroup: '生活服务',
+          menuOrder: 4,
+          showInMenu: true
+        }
       },
       {
         path: 'visitors',
         name: 'visitors',
         component: () => import('@/views/VisitorView.vue'),
-        meta: { title: '访客预约', icon: 'User' }
+        meta: {
+          title: '访客预约',
+          icon: 'User',
+          menuGroup: '生活服务',
+          menuOrder: 2,
+          showInMenu: true
+        }
       },
       {
         path: 'vehicles',
         name: 'vehicles',
         component: () => import('@/views/VehicleView.vue'),
-        meta: { title: '车辆登记', icon: 'Van' }
+        meta: {
+          title: '车辆登记',
+          icon: 'Van',
+          menuGroup: '生活服务',
+          menuOrder: 3,
+          showInMenu: true
+        }
+      },
+      {
+        path: 'bills',
+        name: 'bills',
+        component: () => import('@/views/BillCenterView.vue'),
+        meta: {
+          title: '缴费中心',
+          icon: 'Money',
+          menuGroup: '缴费中心',
+          menuOrder: 1,
+          showInMenu: true
+        }
+      },
+      {
+        path: 'bills/:id',
+        name: 'bill-detail',
+        component: () => import('@/views/BillDetailView.vue'),
+        meta: {
+          title: '账单详情',
+          icon: 'Money',
+          menuGroup: '缴费中心',
+          menuOrder: 0,
+          showInMenu: false
+        }
+      },
+      {
+        path: 'payments',
+        name: 'payments',
+        component: () => import('@/views/PaymentListView.vue'),
+        meta: {
+          title: '缴费记录',
+          icon: 'Tickets',
+          menuGroup: '缴费中心',
+          menuOrder: 2,
+          showInMenu: true
+        }
       },
       {
         path: 'consultation',
         name: 'consultation',
         component: () => import('@/views/ConsultationView.vue'),
-        meta: { title: '智能咨询', icon: 'ChatDotRound' }
+        meta: {
+          title: '智能咨询',
+          icon: 'ChatDotRound',
+          menuGroup: '物业助手',
+          menuOrder: 1,
+          showInMenu: true
+        }
       },
       {
         path: 'profile',
         name: 'profile',
         component: () => import('@/views/ProfileView.vue'),
-        meta: { title: '个人资料', icon: 'Setting' }
+        meta: {
+          title: '个人资料',
+          icon: 'Setting',
+          menuGroup: '个人中心',
+          menuOrder: 1,
+          showInMenu: true
+        }
       }
     ]
   },

@@ -1,5 +1,7 @@
 package com.apartment.recommendation.dto;
 
+import java.math.BigDecimal;
+
 /**
  * 推荐候选房源行：仅包含推荐计算所需的字段。
  */
@@ -11,6 +13,10 @@ public class RoomCandidate {
     private String buildingName;
     private String roomNumber;
     private String layoutDesc;
+    /** 建筑面积（平方米），收费模块引入，可能为空 */
+    private BigDecimal area;
+    /** 月租金，收费模块引入，可能为空 */
+    private BigDecimal monthlyRent;
     private String publicDesc;
     private String addressDesc;
 
@@ -68,6 +74,22 @@ public class RoomCandidate {
 
     public void setPublicDesc(String publicDesc) {
         this.publicDesc = publicDesc;
+    }
+
+    public BigDecimal getArea() {
+        return area;
+    }
+
+    public void setArea(BigDecimal area) {
+        this.area = area;
+    }
+
+    public BigDecimal getMonthlyRent() {
+        return monthlyRent;
+    }
+
+    public void setMonthlyRent(BigDecimal monthlyRent) {
+        this.monthlyRent = monthlyRent;
     }
 
     public String getAddressDesc() {

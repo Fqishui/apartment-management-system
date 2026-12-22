@@ -16,6 +16,7 @@ public interface RecommendationMapper {
      */
     @Select("SELECT r.id AS roomId, r.building_id AS buildingId, b.building_code AS buildingCode, "
             + "b.building_name AS buildingName, r.room_number AS roomNumber, r.layout_desc AS layoutDesc, "
+            + "r.area AS area, r.monthly_rent AS monthlyRent, "
             + "r.public_desc AS publicDesc, b.address_desc AS addressDesc "
             + "FROM room r JOIN building b ON b.id = r.building_id "
             + "WHERE r.use_status = 'VACANT' AND b.building_status = 'ENABLED' "

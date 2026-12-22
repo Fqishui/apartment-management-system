@@ -56,7 +56,8 @@ public interface RoomMapper {
     int markVacant(@Param("id") Long id);
 
     @Select("<script>"
-            + "SELECT r.id, r.building_id, b.building_name, r.room_number, r.layout_desc, r.use_status, r.public_desc "
+            + "SELECT r.id, r.building_id, b.building_name, r.room_number, r.layout_desc, r.area, "
+            + "r.monthly_rent AS monthlyRent, r.use_status, r.public_desc "
             + "FROM room r JOIN building b ON b.id = r.building_id "
             + "WHERE 1 = 1 "
             + "<if test='buildingId != null'> AND r.building_id = #{buildingId} </if>"
@@ -87,7 +88,8 @@ public interface RoomMapper {
      * 业主房源：不展示停用房间，可按楼宇和使用状态筛选。
      */
     @Select("<script>"
-            + "SELECT r.id, r.building_id, b.building_name, r.room_number, r.layout_desc, r.use_status, r.public_desc "
+            + "SELECT r.id, r.building_id, b.building_name, r.room_number, r.layout_desc, r.area, "
+            + "r.monthly_rent AS monthlyRent, r.use_status, r.public_desc "
             + "FROM room r JOIN building b ON b.id = r.building_id "
             + "WHERE b.building_status = 'ENABLED' AND r.use_status &lt;&gt; 'DISABLED' "
             + "<if test='buildingId != null'> AND r.building_id = #{buildingId} </if>"

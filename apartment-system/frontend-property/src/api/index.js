@@ -79,3 +79,26 @@ export const toggleKnowledge = (id, enabled) =>
   request.put(`/api/operator/knowledge/${id}/status`, null, { params: { enabled } })
 export const deleteKnowledge = (id) => request.delete(`/api/operator/knowledge/${id}`)
 export const pageUnmatched = (params) => request.get('/api/operator/dialogues/unmatched', { params })
+
+// ---------- 收费业务 ----------
+// 收费标准
+export const listFeeRules = () => request.get('/api/operator/fee-rules')
+export const createFeeRule = (data) => request.post('/api/operator/fee-rules', data)
+export const updateFeeRule = (id, data) => request.put(`/api/operator/fee-rules/${id}`, data)
+export const updateFeeRuleStatus = (id, enabled) =>
+  request.put(`/api/operator/fee-rules/${id}/status`, null, { params: { enabled } })
+// 账单
+export const generateBills = (data) => request.post('/api/operator/bills/generate', data)
+export const pageOperatorBills = (params) => request.get('/api/operator/bills', { params })
+export const createManualBill = (data) => request.post('/api/operator/bills', data)
+export const cancelBill = (id, remark) =>
+  request.put(`/api/operator/bills/${id}/cancel`, null, { params: { remark } })
+// 线下收款与流水
+export const offlinePayment = (billId, remark) =>
+  request.post('/api/operator/payments/offline', null, { params: { billId, remark } })
+export const pageOperatorPayments = (params) => request.get('/api/operator/payments', { params })
+// 退费
+export const pageOperatorRefunds = (params) => request.get('/api/operator/refunds', { params })
+export const approveRefund = (id) => request.post(`/api/operator/refunds/${id}/approve`)
+export const rejectRefund = (id, remark) =>
+  request.post(`/api/operator/refunds/${id}/reject`, null, { params: { remark } })
