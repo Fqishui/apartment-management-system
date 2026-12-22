@@ -39,6 +39,15 @@ public interface BillMapper {
     @Select("SELECT * FROM bill WHERE stay_id = #{stayId} AND fee_type = #{feeType} ORDER BY id DESC LIMIT 1")
     Bill findByStayFeeType(@Param("stayId") Long stayId, @Param("feeType") String feeType);
 
+    /**
+     * 退房办结时批量作废该入住下仍未缴的账单。
+     * 只命中 PENDING，已缴、退款中、已退款的账单不会被改动。
+     */
+    @Update("UPDATE bill SET bill_status = 'CANCELLED', "
+            + "remark = LEFT(CONCAT(IFNULL(CONCAT(remark, '；'), ''), '退房办结自动作废'), 255) "
+            + "WHERE stay_id = #{stayId} AND bill_status = 'PENDING'")
+    int cancelPendingByStay(@Param("stayId") Long stayId);
+
     /** 入住确认时按入住记录取开单所需信息（业主、房间、楼栋、面积、月租金） */
     @Select("SELECT s.id AS stayId, s.owner_id AS ownerId, s.room_id AS roomId, "
             + "r.building_id AS buildingId, r.area AS area, r.monthly_rent AS monthlyRent, "

@@ -401,6 +401,12 @@ public class ApplicationService {
             throw new BusinessException(ResultCode.CONFLICT, "申请状态已变化，请刷新后重试");
         }
 
+        // 退房办结后作废该入住下所有未缴账单，避免账单挂在已退房的入住记录上
+        int cancelled = billMapper.cancelPendingByStay(stay.getId());
+        if (cancelled > 0) {
+            log.info("退房办结自动作废未缴账单 {} 张，stayId={}", cancelled, stay.getId());
+        }
+
         // 退房办结后自动为已缴押金发起退款，后续走物业审批；失败不影响退房本身
         Bill deposit = billMapper.findByStayFeeType(stay.getId(), FeeType.DEPOSIT.name());
         if (deposit != null && "PAID".equals(deposit.getBillStatus())) {
