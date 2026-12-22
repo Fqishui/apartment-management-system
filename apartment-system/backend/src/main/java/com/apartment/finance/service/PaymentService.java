@@ -17,6 +17,8 @@ import com.apartment.finance.vo.PaymentOrderVO;
 import com.apartment.finance.vo.PaymentRecordVO;
 import com.apartment.finance.vo.PaymentResultVO;
 import com.apartment.log.OperationLogMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +42,7 @@ import java.util.concurrent.ThreadLocalRandom;
 @Service
 public class PaymentService {
 
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
     private static final String MODULE_FINANCE = "FINANCE";
     private static final String STATUS_PENDING = "PENDING";
     private static final String STATUS_CREATED = "CREATED";
@@ -223,10 +226,28 @@ public class PaymentService {
         return activeChannel().code();
     }
 
-    /** 查询支付订单状态：前端从收银台返回后用于刷新账单 */
-    public PaymentOrderVO orderStatus(Long ownerId, String orderNo) {        PaymentOrder order = paymentMapper.findOrderByNo(orderNo);
+    /**
+     * 查询支付订单状态：前端从收银台返回后轮询这里。
+     * 没有公网回调时，主动向支付宝查询交易状态并完成入账（回调与查询两条路都幂等）。
+     */
+    @Transactional
+    public PaymentOrderVO orderStatus(Long ownerId, String orderNo) {
+        PaymentOrder order = paymentMapper.findOrderByNo(orderNo);
         if (order == null || !ownerId.equals(order.getOwnerId())) {
             throw new BusinessException(ResultCode.NOT_FOUND, "支付订单不存在");
+        }
+        if (STATUS_CREATED.equals(order.getOrderStatus()) && CHANNEL_ALIPAY.equals(order.getChannel())
+                && alipayChannel.isPresent() && alipayProperties.complete()) {
+            AlipayPaymentChannel.TradeState state = alipayChannel.get().query(order.getOrderNo());
+            if (state != null && ("TRADE_SUCCESS".equals(state.getStatus())
+                    || "TRADE_FINISHED".equals(state.getStatus()))) {
+                try {
+                    confirmAlipay(order.getOrderNo(), state.getTradeNo(), state.getAmount());
+                } catch (BusinessException e) {
+                    log.warn("主动查询入账未成功 orderNo={}：{}", orderNo, e.getMessage());
+                }
+                order = paymentMapper.findOrderByNo(orderNo);
+            }
         }
         return toOrderVO(order, null);
     }

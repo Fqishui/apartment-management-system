@@ -35,8 +35,8 @@ public class AlipayProperties {
 
     /** 关键参数是否齐全，缺一项就走 MOCK，避免半配置状态下下单必然失败 */
     public boolean complete() {
-        return notBlank(appId) && notBlank(merchantPrivateKey)
-                && notBlank(alipayPublicKey) && notBlank(notifyUrl);
+        // 回调地址为可选项：没有公网地址时靠「主动查询交易状态」兜底入账
+        return notBlank(appId) && notBlank(merchantPrivateKey) && notBlank(alipayPublicKey);
     }
 
     private boolean notBlank(String value) {

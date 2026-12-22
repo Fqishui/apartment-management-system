@@ -2,6 +2,7 @@ package com.apartment.finance.payment;
 
 import com.alipay.easysdk.factory.Factory;
 import com.alipay.easysdk.kernel.Config;
+import com.alipay.easysdk.payment.common.models.AlipayTradeQueryResponse;
 import com.alipay.easysdk.payment.page.models.AlipayTradePagePayResponse;
 import com.alipay.easysdk.payment.wap.models.AlipayTradeWapPayResponse;
 import com.apartment.common.BusinessException;
@@ -65,13 +66,58 @@ public class AlipayPaymentChannel implements PaymentChannel {
     }
 
     /** 异步通知验签，验签不通过一律视为伪造 */
-    public boolean verifyNotify(Map<String, String> params) {
-        prepare();
+    public boolean verifyNotify(Map<String, String> params) {        prepare();
         try {
             return Factory.Payment.Common().verifyNotify(params);
         } catch (Exception e) {
             log.error("支付宝异步通知验签异常", e);
             return false;
+        }
+    }
+
+    /**
+     * 主动查询交易状态。
+     * 没有公网回调地址时，前端轮询订单状态会走到这里，用支付宝的权威结果入账，
+     * 避免「用户已付款但本地仍是待缴」。
+     */
+    public TradeState query(String orderNo) {
+        prepare();
+        try {
+            AlipayTradeQueryResponse response = Factory.Payment.Common().query(orderNo);
+            if (response == null || response.getTradeStatus() == null) {
+                return null;
+            }
+            String amount = response.getTotalAmount();
+            return new TradeState(response.getTradeStatus(), response.getTradeNo(),
+                    amount == null ? null : new BigDecimal(amount));
+        } catch (Exception e) {
+            log.warn("主动查询支付宝订单失败 orderNo={}：{}", orderNo, e.getMessage());
+            return null;
+        }
+    }
+
+    /** 交易查询结果，避免把 SDK 类型暴露到业务层 */
+    public static class TradeState {
+        private final String status;
+        private final String tradeNo;
+        private final BigDecimal amount;
+
+        public TradeState(String status, String tradeNo, BigDecimal amount) {
+            this.status = status;
+            this.tradeNo = tradeNo;
+            this.amount = amount;
+        }
+
+        public String getStatus() {
+            return status;
+        }
+
+        public String getTradeNo() {
+            return tradeNo;
+        }
+
+        public BigDecimal getAmount() {
+            return amount;
         }
     }
 
