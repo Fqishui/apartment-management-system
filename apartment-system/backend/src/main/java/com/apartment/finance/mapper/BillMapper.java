@@ -35,6 +35,20 @@ public interface BillMapper {
                              @Param("feeType") String feeType,
                              @Param("period") String period);
 
+    /** 按入住记录查某类费用的最新账单，退房时用于定位押金账单 */
+    @Select("SELECT * FROM bill WHERE stay_id = #{stayId} AND fee_type = #{feeType} ORDER BY id DESC LIMIT 1")
+    Bill findByStayFeeType(@Param("stayId") Long stayId, @Param("feeType") String feeType);
+
+    /** 入住确认时按入住记录取开单所需信息（业主、房间、楼栋、面积、月租金） */
+    @Select("SELECT s.id AS stayId, s.owner_id AS ownerId, s.room_id AS roomId, "
+            + "r.building_id AS buildingId, r.area AS area, r.monthly_rent AS monthlyRent, "
+            + "b.building_name AS buildingName, r.room_number AS roomNumber "
+            + "FROM stay_record s "
+            + "JOIN room r ON r.id = s.room_id "
+            + "JOIN building b ON b.id = r.building_id "
+            + "WHERE s.id = #{stayId}")
+    StayRoomVO findStayRoom(@Param("stayId") Long stayId);
+
     /**
      * 缴清账单：条件更新，只有待缴状态才能置为已缴，受影响行数用于判定是否并发重复缴费。
      */

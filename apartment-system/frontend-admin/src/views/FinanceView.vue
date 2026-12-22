@@ -289,6 +289,7 @@ import { labelOf, tagTypeOf, optionsOf } from '@/utils/dict'
 const feeTypeMap = {
   RENT: { label: '房租', type: 'primary' },
   PROPERTY: { label: '物业费', type: 'success' },
+  DEPOSIT: { label: '押金', type: 'danger' },
   WATER: { label: '水费', type: 'warning' },
   ELECTRIC: { label: '电费', type: 'warning' },
   PARKING: { label: '停车费', type: 'info' }
@@ -307,6 +308,7 @@ const sourceMap = {
 
 const payMethodMap = {
   MOCK: '模拟支付',
+  ALIPAY: '支付宝',
   OFFLINE: '线下收款'
 }
 

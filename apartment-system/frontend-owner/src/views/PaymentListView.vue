@@ -247,6 +247,7 @@ import { formatDateTime } from '@/utils/format'
 const feeTypeMap = {
   RENT: '房租',
   PROPERTY: '物业费',
+  DEPOSIT: '押金',
   WATER: '水费',
   ELECTRIC: '电费',
   PARKING: '停车费'
@@ -254,6 +255,7 @@ const feeTypeMap = {
 
 const payMethodMap = {
   MOCK: '模拟支付',
+  ALIPAY: '支付宝',
   OFFLINE: '线下'
 }
 

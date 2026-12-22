@@ -200,10 +200,58 @@ public class BillService {
         return new GenerateResultVO(generated, skipped, missing);
     }
 
+    // ------------------------------------------------------------------
+    // 入住确认：生成首期账单（押金 + 首月房租 + 当期物业费）
+    // ------------------------------------------------------------------
+    /**
+     * 确认入住时自动开首期账单：押金按一个月租金、房租按入住当月的所属期、物业费按当期标准。
+     * 同一房间同一费用类型同一所属期已存在时自动跳过，重复确认入住不会重复开单；
+     * 缺少月租金或物业费标准时跳过该笔并在结果里说明，由物业后续补单，不影响入住本身。
+     */
+    @Transactional
+    public GenerateResultVO createMoveInBills(Long operatorId, Long stayId, LocalDate checkinDate) {
+        StayRoomVO stay = billMapper.findStayRoom(stayId);
+        if (stay == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "入住记录不存在");
+        }
+        String period = checkinDate.format(DateTimeFormatter.ofPattern("yyyy-MM"));
+        LocalDate dueDate = checkinDate.plusDays(7);
+
+        int generated = 0;
+        int skipped = 0;
+        List<String> missing = new ArrayList<>();
+
+        if (stay.getMonthlyRent() == null) {
+            missing.add(roomLabel(stay) + "：缺少月租金，押金与首月房租未生成");
+        } else {
+            // 押金与首月房租同属入住当月，靠费用类型区分，不会互相冲突
+            int deposit = insertAutoBill(stay, FeeType.DEPOSIT, null, stay.getMonthlyRent(), period, dueDate);
+            int rent = insertAutoBill(stay, FeeType.RENT, null, stay.getMonthlyRent(), period, dueDate);
+            generated += (deposit == 1 ? 1 : 0) + (rent == 1 ? 1 : 0);
+            skipped += (deposit == 0 ? 1 : 0) + (rent == 0 ? 1 : 0);
+        }
+
+        FeeRule rule = feeRuleMapper.findMatched(FeeType.PROPERTY.name(), stay.getBuildingId(), stay.getRoomId());
+        if (rule == null) {
+            missing.add(roomLabel(stay) + "：缺少物业费收费标准");
+        } else {
+            BigDecimal amount = calcAmount(rule, stay);
+            if (amount == null) {
+                missing.add(roomLabel(stay) + "：缺少建筑面积");
+            } else {
+                int property = insertAutoBill(stay, FeeType.PROPERTY, rule.getId(), amount, period, dueDate);
+                generated += property == 1 ? 1 : 0;
+                skipped += property == 0 ? 1 : 0;
+            }
+        }
+
+        operationLogMapper.insert(operatorId, MODULE_FINANCE, "MOVE_IN_BILL", stayId, "SUCCESS");
+        return new GenerateResultVO(generated, skipped, missing);
+    }
+
     /**
      * 生成一条自动账单，返回 1 表示新增、0 表示已存在而跳过。
-     */
-    private int insertAutoBill(StayRoomVO stay, FeeType feeType, Long feeRuleId, BigDecimal amount,
+     */    private int insertAutoBill(StayRoomVO stay, FeeType feeType, Long feeRuleId, BigDecimal amount,
                                String period, LocalDate dueDate) {
         if (billMapper.findByRoomFeePeriod(stay.getRoomId(), feeType.name(), period) != null) {
             return 0;
@@ -323,6 +371,8 @@ public class BillService {
                 return "R";
             case PROPERTY:
                 return "P";
+            case DEPOSIT:
+                return "D";
             case WATER:
                 return "W";
             case ELECTRIC:

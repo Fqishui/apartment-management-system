@@ -10,6 +10,7 @@ export const billStatusMap = {
 
 export const payMethodMap = {
   MOCK: { label: '模拟支付', type: 'primary' },
+  ALIPAY: { label: '支付宝', type: 'success' },
   OFFLINE: { label: '线下缴费', type: 'info' }
 }
 

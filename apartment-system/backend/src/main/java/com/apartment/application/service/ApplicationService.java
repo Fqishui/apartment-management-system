@@ -23,12 +23,21 @@ import com.apartment.common.BizConst;
 import com.apartment.common.BusinessException;
 import com.apartment.common.PageResult;
 import com.apartment.common.ResultCode;
+import com.apartment.finance.FeeType;
+import com.apartment.finance.dto.RefundApplyRequest;
+import com.apartment.finance.entity.Bill;
+import com.apartment.finance.mapper.BillMapper;
+import com.apartment.finance.service.BillService;
+import com.apartment.finance.service.RefundService;
 import com.apartment.log.OperationLogMapper;
 import com.apartment.room.entity.Room;
 import com.apartment.room.mapper.RoomMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -41,6 +50,7 @@ import java.util.List;
 @Service
 public class ApplicationService {
 
+    private static final Logger log = LoggerFactory.getLogger(ApplicationService.class);
     private static final String MODULE_APPLICATION = "APPLICATION";
     private static final String STAGE_REVIEW = "REVIEW";
     private static final String STAGE_COMPLETE = "COMPLETE";
@@ -56,6 +66,9 @@ public class ApplicationService {
     private final VoucherMapper voucherMapper;
     private final OperationLogMapper operationLogMapper;
     private final VoucherService voucherService;
+    private final BillService billService;
+    private final BillMapper billMapper;
+    private final RefundService refundService;
 
     public ApplicationService(ApplicationMapper applicationMapper,
                               ApplicationQueryMapper applicationQueryMapper,
@@ -67,7 +80,10 @@ public class ApplicationService {
                               AccessPermissionMapper accessPermissionMapper,
                               VoucherMapper voucherMapper,
                               OperationLogMapper operationLogMapper,
-                              VoucherService voucherService) {
+                              VoucherService voucherService,
+                              BillService billService,
+                              BillMapper billMapper,
+                              RefundService refundService) {
         this.applicationMapper = applicationMapper;
         this.applicationQueryMapper = applicationQueryMapper;
         this.approvalMapper = approvalMapper;
@@ -79,6 +95,9 @@ public class ApplicationService {
         this.voucherMapper = voucherMapper;
         this.operationLogMapper = operationLogMapper;
         this.voucherService = voucherService;
+        this.billService = billService;
+        this.billMapper = billMapper;
+        this.refundService = refundService;
     }
 
     // ------------------------------------------------------------------
@@ -311,6 +330,9 @@ public class ApplicationService {
         // 凭证只在正式入住确认后签发
         voucherService.issueForStay(stay.getId(), application.getOwnerId());
 
+        // 入住即出首期账单：押金 + 首月房租 + 当期物业费，重复确认入住会自动跳过已存在的账单
+        billService.createMoveInBills(adminId, stay.getId(), LocalDate.now());
+
         operationLogMapper.insert(adminId, MODULE_APPLICATION, "CONFIRM_CHECK_IN", applicationId, "SUCCESS");
         return stay.getId();
     }
@@ -378,6 +400,19 @@ public class ApplicationService {
                 BizConst.ApplicationStatus.COMPLETED) != 1) {
             throw new BusinessException(ResultCode.CONFLICT, "申请状态已变化，请刷新后重试");
         }
+
+        // 退房办结后自动为已缴押金发起退款，后续走物业审批；失败不影响退房本身
+        Bill deposit = billMapper.findByStayFeeType(stay.getId(), FeeType.DEPOSIT.name());
+        if (deposit != null && "PAID".equals(deposit.getBillStatus())) {
+            try {
+                RefundApplyRequest refund = new RefundApplyRequest();
+                refund.setReason("退房办结，押金原路退回");
+                refundService.apply(stay.getOwnerId(), deposit.getId(), refund);
+            } catch (BusinessException e) {
+                log.warn("押金退款申请未创建 stayId={}：{}", stay.getId(), e.getMessage());
+            }
+        }
+
         operationLogMapper.insert(adminId, MODULE_APPLICATION, "COMPLETE_CHECK_OUT", applicationId, "SUCCESS");
     }
 }
