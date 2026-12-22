@@ -61,7 +61,8 @@ public class OwnerBillController {
     public Result<PaymentOrderVO> pay(@PathVariable Long id,
                                       @RequestBody(required = false) BillPayRequest request) {
         String requestKey = request == null ? null : request.getRequestKey();
-        return Result.ok(paymentService.pay(AuthContext.require().getId(), id, requestKey));
+        String terminal = request == null || request.getTerminal() == null ? "PC" : request.getTerminal();
+        return Result.ok(paymentService.pay(AuthContext.require().getId(), id, requestKey, terminal));
     }
 
     /**

@@ -25,7 +25,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .excludePathPatterns(
                         "/api/health",
                         "/api/auth/login",
-                        "/api/auth/register"
+                        "/api/auth/register",
+                        // 支付平台回调由浏览器/服务端直连，不带我方令牌，改由渠道验签保证安全
+                        "/api/payment/alipay/**"
                 );
     }
 

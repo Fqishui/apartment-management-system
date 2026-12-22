@@ -163,9 +163,37 @@ npm run dev:h5     # 默认 5173，被占用时自动顺延到 5174
 | `/api/operator/fee-rules`、`/api/operator/bills`、`/api/operator/payments`、`/api/operator/refunds` | ADMIN、OPERATOR | 收费标准维护、批量生成、手工补单、作废、线下收款、流水查询、退费审批 |
 | `/api/admin/finance/**` | ADMIN | 财务总览、账单查询、流水查询、退款查询（只读） |
 
-### 模拟支付说明
+### 支付渠道（模拟支付 / 支付宝沙箱）
 
-不接入任何真实支付渠道。确认支付时在事务内将订单与账单置为已缴并写入缴费流水；通过 `request_key` 唯一约束与「仅更新待缴状态」的条件更新双重防护，避免重复支付。业主端页面与确认弹窗均明确标注「模拟支付，不会发起真实扣款」。
+默认 `ALIPAY_ENABLED=false`，走演示用模拟支付；开启后走支付宝沙箱收银台。两种模式共用同一套订单、账单与流水约束，切换只改配置、不改代码。
+
+| 项 | MOCK（默认） | ALIPAY（沙箱） |
+| --- | --- | --- |
+| 下单 | 生成本地订单并返回 `orderNo` | 生成本地订单并返回 `payForm` 收银台表单 |
+| 置为已缴 | 前端调 `confirm` 接口 | 仅平台异步通知 `notify` 可入账，前端 `confirm` 会被拒绝 |
+| 水单 `pay_method` | `MOCK` | `ALIPAY`，备注记录支付宝交易号 |
+| 退款 | 直接写退款流水 | 先调 `alipay.trade.refund`，成功后再落库 |
+| 超时订单 | 保留待确认 | 定时任务每 5 分钟关单置 `CLOSED`，账单仍可重新发起 |
+
+开启步骤（沙箱）：
+
+1. 支付宝开放平台创建沙箱应用，取得 APPID、应用私钥、支付宝公钥
+2. 异步通知需公网可达：本地用 ngrok / frp 把 8080 暴露为 `https://xxx/api/payment/alipay/notify`
+3. 启动后端前注入环境变量（私钥只走环境变量，禁止提交仓库）：
+
+```powershell
+$env:ALIPAY_ENABLED="true"
+$env:ALIPAY_APP_ID="沙箱 APPID"
+$env:ALIPAY_PRIVATE_KEY="应用私钥"
+$env:ALIPAY_PUBLIC_KEY="支付宝公钥"
+$env:ALIPAY_NOTIFY_URL="https://你的公网域名/api/payment/alipay/notify"
+$env:ALIPAY_RETURN_URL="http://localhost:5175/#/bills"
+```
+
+4. 用沙箱买家账号付款；前端在新窗口打开收银台，并在后台轮询 `GET /api/owner/payments/orders/{orderNo}` 刷新账单状态
+5. `/api/payment/alipay/**` 不走 JWT，安全性依赖验签 + APPID 校验 + 金额校验，这是唯一能把真实渠道订单置为已缴的入口
+
+不配置上述变量时接口行为与之前完全一致：确认支付在事务内把订单与账单置为已缴并写流水，`request_key` 唯一约束与「仅更新待缴状态」的条件更新双重防重复。
 
 ### 退款（退费）
 
@@ -197,4 +225,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File apartment-system\scripts\fin
 
 - 运行期生成文件（导出报表、入住凭证等）位于 `backend/data/files`，已在 `.gitignore` 中排除。
 - 三个 Web 工程使用独立端口与独立本地存储键，可在同一浏览器同时登录不同角色。
-- 收费业务为模拟支付实现，金额与账单仅用于演示；押金结算、欠费滞纳金、真实支付渠道与退款撤销等未纳入本期范围。
+- 收费业务默认模拟支付，可通过环境变量切换到支付宝沙箱（见「支付渠道」一节）；微信支付、支付对账文件、退款撤销、押金结算与欠费滞纳金未纳入本期范围。

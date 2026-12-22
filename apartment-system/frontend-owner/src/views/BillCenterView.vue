@@ -161,13 +161,13 @@
       </div>
     </div>
 
-    <el-dialog v-model="payVisible" title="确认缴费" width="480px">
+    <el-dialog v-model="payVisible" :title="payDialogTitle" width="480px">
       <el-alert
         type="warning"
         :closable="false"
         show-icon
-        title="模拟支付，不会发起真实扣款"
-        description="本次为演示环境的模拟支付，确认后仅更新账单状态并生成缴费凭证。"
+        :title="payAlertTitle"
+        :description="payAlertDesc"
         class="pay-alert"
       />
 
@@ -291,11 +291,20 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
-import { pageBills, billSummary, payBill, confirmPayment, requestBillRefund } from '@/api'
+import {
+  pageBills,
+  billSummary,
+  payBill,
+  confirmPayment,
+  paymentOrderStatus,
+  paymentChannel,
+  requestBillRefund
+} from '@/api'
+import { openAlipayCashier, pollOrderPaid } from '@/utils/alipay'
 import { labelOf, tagTypeOf } from '@/utils/dict'
 import { formatDate, formatDateTime } from '@/utils/format'
 
@@ -342,6 +351,22 @@ const resultVisible = ref(false)
 const paying = ref(false)
 const currentBill = ref(null)
 const paidResult = ref(null)
+
+// 支付渠道：初始化时拉取一次，失败时按模拟支付展示文案
+const payChannel = ref('MOCK')
+const payDialogTitle = computed(() =>
+  payChannel.value === 'ALIPAY' ? '前往支付宝支付' : '确认缴费'
+)
+const payAlertTitle = computed(() =>
+  payChannel.value === 'ALIPAY'
+    ? '将跳转支付宝收银台完成支付（沙箱环境不会产生真实扣款）'
+    : '模拟支付，不会发起真实扣款'
+)
+const payAlertDesc = computed(() =>
+  payChannel.value === 'ALIPAY'
+    ? '确认后将打开支付宝收银台，请在收银台完成支付后返回本页查看结果。'
+    : '本次为演示环境的模拟支付，确认后仅更新账单状态并生成缴费凭证。'
+)
 
 const refundVisible = ref(false)
 const refunding = ref(false)
@@ -470,7 +495,30 @@ async function submitPay() {
 
   paying.value = true
   try {
-    const order = await payBill(bill.id, { requestKey: `pay-${bill.id}-${Date.now()}` })
+    const order = await payBill(bill.id, {
+      requestKey: `pay-${bill.id}-${Date.now()}`,
+      terminal: 'PC'
+    })
+
+    // 后端返回收银台表单时走支付宝跳转，否则维持原有模拟支付流程
+    if (order.payForm) {
+      if (!openAlipayCashier(order.payForm)) {
+        ElMessage.warning('浏览器拦截了新窗口，请允许弹出窗口后重试')
+        return
+      }
+      payVisible.value = false
+      ElMessage.info('已打开支付宝收银台，支付完成后本页会自动刷新')
+      pollOrderPaid(order.orderNo, paymentOrderStatus).then(async (paid) => {
+        if (paid) {
+          ElMessage.success('支付成功')
+          await loadAll()
+        } else {
+          ElMessage.warning('支付结果确认中，请稍后刷新页面查看')
+        }
+      })
+      return
+    }
+
     const result = await confirmPayment(order.orderNo)
 
     paidResult.value = {
@@ -525,7 +573,19 @@ async function submitRefund() {
   }
 }
 
-onMounted(loadAll)
+async function loadPayChannel() {
+  try {
+    const result = await paymentChannel()
+    payChannel.value = result?.channel === 'ALIPAY' ? 'ALIPAY' : 'MOCK'
+  } catch (e) {
+    payChannel.value = 'MOCK'
+  }
+}
+
+onMounted(() => {
+  loadPayChannel()
+  loadAll()
+})
 </script>
 
 <style scoped>

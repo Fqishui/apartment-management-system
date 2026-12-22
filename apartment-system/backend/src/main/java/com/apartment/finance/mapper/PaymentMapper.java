@@ -39,6 +39,17 @@ public interface PaymentMapper {
     @Select("SELECT * FROM payment_order WHERE order_no = #{orderNo}")
     PaymentOrder findOrderByNo(@Param("orderNo") String orderNo);
 
+    @Select("SELECT * FROM payment_order WHERE id = #{id}")
+    PaymentOrder findById(@Param("id") Long id);
+
+    /** 超时未支付的支付宝订单，供定时关单任务使用 */
+    @Select("SELECT * FROM payment_order WHERE channel = 'ALIPAY' AND order_status = 'CREATED' "
+            + "AND created_at < #{deadline} ORDER BY id ASC LIMIT 200")
+    List<PaymentOrder> findExpiredAlipay(@Param("deadline") LocalDateTime deadline);
+
+    @Update("UPDATE payment_order SET order_status = 'CLOSED' WHERE id = #{id} AND order_status = 'CREATED'")
+    int closeOrder(@Param("id") Long id);
+
     @Select("SELECT * FROM payment_order WHERE request_key = #{requestKey}")
     PaymentOrder findOrderByRequestKey(@Param("requestKey") String requestKey);
 

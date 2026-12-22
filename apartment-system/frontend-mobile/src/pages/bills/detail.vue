@@ -94,16 +94,23 @@
       {{ paying ? '处理中…' : '立即缴费' }}
     </button>
     <button class="btn btn-plain pay-btn" @click="goRecords">查看缴费记录</button>
-    <text class="pay-tip">缴费为模拟支付，仅用于演示，不会真实扣款。</text>
+    <text class="pay-tip">{{ payTip }}</text>
   </view>
 
   <view v-else-if="loading" class="loading-text">加载中…</view>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { billDetail, payBill, confirmPayment } from '@/utils/api'
+import {
+  billDetail,
+  payBill,
+  confirmPayment,
+  paymentOrderStatus,
+  paymentChannel
+} from '@/utils/api'
+import { openAlipayCashier, pollOrderPaid } from '@/utils/alipay'
 import { labelOf, typeOf } from '@/utils/dict'
 import { formatDateTime, formatDate, makeRequestKey } from '@/utils/format'
 import { billStatusMap, formatAmount } from './dict'
@@ -113,8 +120,18 @@ const bill = ref(null)
 const loading = ref(false)
 const paying = ref(false)
 
+// 支付渠道：初始化时拉取一次，失败时按模拟支付展示文案
+const payChannel = ref('MOCK')
+const isAlipay = computed(() => payChannel.value === 'ALIPAY')
+const payTip = computed(() =>
+  isAlipay.value
+    ? '将跳转支付宝收银台完成支付（沙箱环境不会产生真实扣款）'
+    : '缴费为模拟支付，仅用于演示，不会真实扣款。'
+)
+
 onLoad((options) => {
   billId.value = options.id || null
+  loadPayChannel()
 })
 
 onShow(() => {
@@ -134,13 +151,25 @@ async function loadDetail() {
   }
 }
 
+async function loadPayChannel() {
+  try {
+    const result = await paymentChannel()
+    payChannel.value = result?.channel === 'ALIPAY' ? 'ALIPAY' : 'MOCK'
+  } catch (e) {
+    payChannel.value = 'MOCK'
+  }
+}
+
 function payNow() {
   if (paying.value || !bill.value) {
     return
   }
+  const tip = isAlipay.value
+    ? '将跳转支付宝收银台完成支付（沙箱环境不会产生真实扣款）'
+    : '模拟支付，不会真实扣款。'
   uni.showModal({
-    title: '确认缴费',
-    content: `模拟支付，不会真实扣款。\n账单 ${bill.value.billNo}\n金额 ${formatAmount(bill.value.amount)}`,
+    title: isAlipay.value ? '前往支付宝支付' : '确认缴费',
+    content: `${tip}\n账单 ${bill.value.billNo}\n金额 ${formatAmount(bill.value.amount)}`,
     confirmText: '确认缴费',
     success: (res) => {
       if (res.confirm) {
@@ -153,15 +182,35 @@ function payNow() {
 async function doPay() {
   paying.value = true
   uni.showLoading({ title: '支付处理中…', mask: true })
+  let order = null
   let result = null
   try {
-    const order = await payBill(bill.value.id, { requestKey: makeRequestKey('bill-pay') })
-    result = await confirmPayment(order.orderNo)
+    order = await payBill(bill.value.id, { requestKey: makeRequestKey('bill-pay'), terminal: 'H5' })
+    // 后端返回收银台表单时走支付宝跳转，否则维持原有模拟支付流程
+    if (!(order && order.payForm)) {
+      result = await confirmPayment(order.orderNo)
+    }
   } catch (e) {
     // 请求层已提示
   } finally {
     uni.hideLoading()
     paying.value = false
+  }
+  if (order && order.payForm) {
+    if (!openAlipayCashier(order.payForm)) {
+      uni.showToast({ title: '浏览器拦截了新窗口，请允许弹出窗口后重试', icon: 'none' })
+      return
+    }
+    uni.showToast({ title: '已打开支付宝收银台，支付完成后本页会自动刷新', icon: 'none' })
+    pollOrderPaid(order.orderNo, paymentOrderStatus).then(async (paid) => {
+      if (paid) {
+        uni.showToast({ title: '支付成功', icon: 'success' })
+        await loadDetail()
+      } else {
+        uni.showToast({ title: '支付结果确认中，请稍后刷新页面查看', icon: 'none' })
+      }
+    })
+    return
   }
   if (!result) {
     return

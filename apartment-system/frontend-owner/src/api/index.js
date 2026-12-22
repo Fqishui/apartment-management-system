@@ -61,7 +61,9 @@ export const billSummary = () => request.get('/api/owner/bills/summary')
 export const billDetail = (id) => request.get(`/api/owner/bills/${id}`)
 export const payBill = (id, data) => request.post(`/api/owner/bills/${id}/pay`, data)
 export const confirmPayment = (orderNo) => request.post(`/api/owner/payments/${orderNo}/confirm`)
+export const paymentOrderStatus = (orderNo) => request.get(`/api/owner/payments/orders/${orderNo}`)
 export const pagePayments = (params) => request.get('/api/owner/payments', { params })
+export const paymentChannel = () => request.get('/api/owner/payments/channel')
 export const paymentReceipt = (recordNo) => request.get(`/api/owner/payments/${recordNo}`)
 
 // ---------- 退款 ----------

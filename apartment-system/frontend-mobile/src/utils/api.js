@@ -47,7 +47,9 @@ export const billSummary = () => get('/api/owner/bills/summary')
 export const billDetail = (id) => get(`/api/owner/bills/${id}`)
 export const payBill = (id, data) => post(`/api/owner/bills/${id}/pay`, data)
 export const confirmPayment = (orderNo) => post(`/api/owner/payments/${orderNo}/confirm`)
+export const paymentOrderStatus = (orderNo) => get(`/api/owner/payments/orders/${orderNo}`)
 export const pagePayments = (params) => get('/api/owner/payments', params)
+export const paymentChannel = () => get('/api/owner/payments/channel')
 
 // ---------- 智能咨询 ----------
 export const askConsultation = (data) => post('/api/owner/consultation/ask', data)

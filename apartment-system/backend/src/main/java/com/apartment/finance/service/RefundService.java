@@ -6,10 +6,13 @@ import com.apartment.common.ResultCode;
 import com.apartment.finance.FeeType;
 import com.apartment.finance.dto.RefundApplyRequest;
 import com.apartment.finance.entity.Bill;
+import com.apartment.finance.entity.PaymentOrder;
 import com.apartment.finance.entity.RefundRecord;
 import com.apartment.finance.entity.RefundRequest;
 import com.apartment.finance.mapper.BillMapper;
+import com.apartment.finance.mapper.PaymentMapper;
 import com.apartment.finance.mapper.RefundMapper;
+import com.apartment.finance.payment.AlipayPaymentChannel;
 import com.apartment.finance.vo.RefundApplyResultVO;
 import com.apartment.finance.vo.RefundResultVO;
 import com.apartment.finance.vo.RefundVO;
@@ -21,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -41,17 +45,23 @@ public class RefundService {
     private static final String BILL_REFUNDING = "REFUNDING";
     private static final String BILL_REFUNDED = "REFUNDED";
     private static final String METHOD_MOCK = "MOCK";
+    private static final String METHOD_ALIPAY = "ALIPAY";
+    private static final String CHANNEL_ALIPAY = "ALIPAY";
     private static final DateTimeFormatter STAMP_MILLIS = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS");
 
     private final RefundMapper refundMapper;
     private final BillMapper billMapper;
+    private final PaymentMapper paymentMapper;
     private final OperationLogMapper operationLogMapper;
+    private final Optional<AlipayPaymentChannel> alipayChannel;
 
-    public RefundService(RefundMapper refundMapper, BillMapper billMapper,
-                         OperationLogMapper operationLogMapper) {
+    public RefundService(RefundMapper refundMapper, BillMapper billMapper, PaymentMapper paymentMapper,
+                         OperationLogMapper operationLogMapper, Optional<AlipayPaymentChannel> alipayChannel) {
         this.refundMapper = refundMapper;
         this.billMapper = billMapper;
+        this.paymentMapper = paymentMapper;
         this.operationLogMapper = operationLogMapper;
+        this.alipayChannel = alipayChannel;
     }
 
     // ------------------------------------------------------------------
@@ -173,13 +183,21 @@ public class RefundService {
             throw new BusinessException(ResultCode.CONFLICT, "账单状态已变更，请刷新后重试");
         }
 
+        // 退款渠道跟随原支付渠道：支付宝支付的账单必须先调用平台退款，失败则整体回滚
+        Long paidOrderId = refundMapper.findPaidOrderId(request.getBillId());
+        PaymentOrder paidOrder = paidOrderId == null ? null : paymentMapper.findById(paidOrderId);
+        boolean alipayPaid = paidOrder != null && CHANNEL_ALIPAY.equals(paidOrder.getChannel());
+        if (alipayPaid) {
+            alipayChannel.ifPresent(channel -> channel.refund(paidOrder.getOrderNo(), request.getAmount()));
+        }
+
         RefundRecord record = new RefundRecord();
         record.setRefundNo("RF" + auditedAt.format(STAMP_MILLIS) + randomDigits());
         record.setRequestId(id);
         record.setBillId(request.getBillId());
         record.setOwnerId(request.getOwnerId());
         record.setAmount(request.getAmount());
-        record.setRefundMethod(METHOD_MOCK);
+        record.setRefundMethod(alipayPaid ? METHOD_ALIPAY : METHOD_MOCK);
         record.setRefundedAt(auditedAt);
         record.setOperatorId(operatorId);
         try {

@@ -41,6 +41,20 @@ app:
     base-url: ${GLM_BASE_URL:https://open.bigmodel.cn/api/paas/v4/chat/completions}
     model: ${GLM_MODEL:glm-4-flash}
     timeout-seconds: ${GLM_TIMEOUT_SECONDS:25}
+  alipay:
+    # 支付渠道开关：true 时走支付宝，false 时仍为演示用的模拟支付
+    # 沙箱密钥一律用环境变量注入，仓库里只保留占位
+    enabled: ${ALIPAY_ENABLED:false}
+    app-id: ${ALIPAY_APP_ID:}
+    gateway: ${ALIPAY_GATEWAY:https://openapi-sandbox.dl.alipaydev.com/gateway.do}
+    merchant-private-key: ${ALIPAY_PRIVATE_KEY:}
+    alipay-public-key: ${ALIPAY_PUBLIC_KEY:}
+    # 异步通知需要公网可达地址，本地开发用 ngrok / frp 暴露 8080
+    notify-url: ${ALIPAY_NOTIFY_URL:}
+    return-url: ${ALIPAY_RETURN_URL:http://localhost:5175/#/bills}
+    subject-prefix: 公寓账单
+    # 未支付订单超过该分钟数自动关闭，避免长期占用账单
+    timeout-minutes: ${ALIPAY_TIMEOUT_MINUTES:30}
 
 logging:
   level:
