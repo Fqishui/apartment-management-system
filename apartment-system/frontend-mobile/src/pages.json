@@ -24,7 +24,8 @@
     {
       "path": "pages/rooms/rooms",
       "style": {
-        "navigationBarTitleText": "可申请房源"
+        "navigationBarTitleText": "可申请房源",
+        "enablePullDownRefresh": true
       }
     },
     {

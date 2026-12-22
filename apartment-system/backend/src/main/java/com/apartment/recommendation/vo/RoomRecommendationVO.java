@@ -1,5 +1,6 @@
 package com.apartment.recommendation.vo;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -13,6 +14,10 @@ public class RoomRecommendationVO {
     private String buildingName;
     private String roomNumber;
     private String layoutDesc;
+    /** 建筑面积（平方米），收费模块引入，可能为空 */
+    private BigDecimal area;
+    /** 月租金，收费模块引入，可能为空 */
+    private BigDecimal monthlyRent;
     private String publicDesc;
 
     /** 综合匹配得分 0~100 */
@@ -81,6 +86,22 @@ public class RoomRecommendationVO {
 
     public void setPublicDesc(String publicDesc) {
         this.publicDesc = publicDesc;
+    }
+
+    public BigDecimal getArea() {
+        return area;
+    }
+
+    public void setArea(BigDecimal area) {
+        this.area = area;
+    }
+
+    public BigDecimal getMonthlyRent() {
+        return monthlyRent;
+    }
+
+    public void setMonthlyRent(BigDecimal monthlyRent) {
+        this.monthlyRent = monthlyRent;
     }
 
     public double getScore() {

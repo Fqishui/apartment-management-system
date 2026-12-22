@@ -97,6 +97,8 @@ public class WeightedRecommendationAlgorithm {
         vo.setBuildingName(candidate.getBuildingName());
         vo.setRoomNumber(candidate.getRoomNumber());
         vo.setLayoutDesc(candidate.getLayoutDesc());
+        vo.setArea(candidate.getArea());
+        vo.setMonthlyRent(candidate.getMonthlyRent());
         vo.setPublicDesc(candidate.getPublicDesc());
         vo.setScore(round1(overall));
         vo.setScoreDetails(detail);
