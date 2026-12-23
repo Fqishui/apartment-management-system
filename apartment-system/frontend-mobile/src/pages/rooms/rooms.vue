@@ -290,7 +290,7 @@
 
     <!-- 页签二：智能推荐（复用独立页同一套组件） -->
     <view v-if="tab === 'recommend'" class="rec-wrap">
-      <recommend-panel embedded />
+      <recommend-panel embedded @browse="applyPendingFilter" />
     </view>
   </view>
 </template>
@@ -299,6 +299,7 @@
 import { computed, ref, watch } from 'vue'
 import { onLoad, onPageScroll, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app'
 import { listBuildings, pageRooms } from '@/utils/api'
+import { takePendingRoomsFilter } from '@/utils/filters'
 import { roomStatusMap, labelOf, typeOf } from '@/utils/dict'
 import {
   BUILDING_IMAGE,
@@ -442,7 +443,12 @@ onLoad(async (options) => {
     tab.value = 'recommend'
   }
   await loadBuildings()
-  await reload()
+  const pending = takePendingRoomsFilter()
+  if (pending) {
+    applyPendingFilter(pending)
+  } else {
+    await reload()
+  }
 })
 
 onPullDownRefresh(async () => {
@@ -469,11 +475,37 @@ onPageScroll((event) => {
 
 // 页面栈保留：从详情返回时恢复滚动位置，筛选条件与已加载分页本来就不会丢
 onShow(() => {
+  // 推荐页用 switchTab 跳过来时页面可能已存在，这里再取一次待应用条件
+  const pending = takePendingRoomsFilter()
+  if (pending) {
+    applyPendingFilter(pending)
+    return
+  }
   if (tab.value !== 'rooms' || listScrollTop.value <= 0) {
     return
   }
   restoreScroll(listScrollTop.value)
 })
+
+/** 应用推荐页带来的条件（户型 + 楼宇），并切回在租房源 */
+function applyPendingFilter(pending) {
+  const layout = pending && pending.layout
+  if (layout && layoutOptions.some((item) => item.value === layout)) {
+    moreFilter.value = { ...moreFilter.value, layout }
+  }
+
+  const buildingId = pending && pending.buildingId
+  if (buildingId) {
+    const index = buildings.value.findIndex((item) => String(item.id) === String(buildingId))
+    if (index > -1) {
+      buildingIndex.value = index + 1
+    }
+  }
+
+  tab.value = 'rooms'
+  closePanel()
+  reload()
+}
 
 /** H5 返回时路由可能重置滚动，多次重试确保落到原位置 */
 function restoreScroll(target) {

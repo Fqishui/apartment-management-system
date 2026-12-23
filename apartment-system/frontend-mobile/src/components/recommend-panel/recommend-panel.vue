@@ -57,6 +57,14 @@
       <text class="form-tip">至少设置一项条件；未设置的维度不参与加权计算</text>
     </view>
 
+    <!-- 已选条件 + 去房源中心：把推荐条件带到房源列表继续浏览 -->
+    <view v-if="conditionChips.length" class="cond-bar">
+      <view class="cond-chips">
+        <text v-for="chip in conditionChips" :key="chip" class="cond-chip">{{ chip }}</text>
+      </view>
+      <text class="cond-action" @click="browseRooms">去房源中心 ›</text>
+    </view>
+
     <view v-if="searched" :id="embedded ? '' : 'results'" class="card">
       <view class="card-title">
         <text>推荐结果</text>
@@ -115,13 +123,16 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { recommendationOptions, recommendRooms } from '@/utils/api'
+import { savePendingRoomsFilter } from '@/utils/filters'
 
 // embedded：作为「找房」页签内容嵌入时，去掉自身页面留白
-defineProps({
+const props = defineProps({
   embedded: { type: Boolean, default: false }
 })
+
+const emit = defineEmits(['browse'])
 
 const layoutOptions = ref(['不限'])
 const layoutIndex = ref(0)
@@ -276,6 +287,50 @@ function handleReset() {
   expandedReasons.value = []
 }
 
+/** 当前设置的条件摘要，提示用户这些条件可以带到房源中心 */
+const conditionChips = computed(() => {
+  const chips = []
+  if (layoutIndex.value > 0) {
+    chips.push(`户型 ${layoutOptions.value[layoutIndex.value]}`)
+  }
+  const min = String(minArea.value || '').trim()
+  const max = String(maxArea.value || '').trim()
+  if (min || max) {
+    chips.push(`面积 ${min || 0}~${max || '不限'} ㎡`)
+  }
+  if (buildingIndex.value > 0) {
+    chips.push(`楼宇 ${buildingNames.value[buildingIndex.value]}`)
+  }
+  if (keywords.value.length > 0) {
+    const labels = features.value
+      .filter((item) => keywords.value.indexOf(item.code) > -1)
+      .map((item) => item.label)
+    if (labels.length > 0) {
+      chips.push(labels.join(' / '))
+    }
+  }
+  return chips
+})
+
+/** 把户型与楼宇条件带到房源中心；面积与特征暂不在列表筛选维度内 */
+function browseRooms() {
+  const payload = {}
+  if (layoutIndex.value > 0) {
+    payload.layout = layoutOptions.value[layoutIndex.value]
+  }
+  if (buildingIndex.value > 0) {
+    payload.buildingId = buildings.value[buildingIndex.value - 1].id
+  }
+
+  if (props.embedded) {
+    emit('browse', payload)
+    return
+  }
+
+  savePendingRoomsFilter(payload)
+  uni.switchTab({ url: '/pages/rooms/rooms' })
+}
+
 function dimsOf(item) {
   const details = item.scoreDetails || {}
   const dims = [
@@ -418,6 +473,42 @@ function openDetail(item) {
   font-size: 22rpx;
   color: #b3a696;
   line-height: 1.6;
+}
+
+/* 已选条件 + 去房源中心 */
+.cond-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 20rpx;
+  padding: 18rpx 22rpx;
+  background: #ffffff;
+  border-radius: 20rpx;
+  box-shadow: 0 8rpx 22rpx rgba(84, 58, 34, 0.05);
+}
+
+.cond-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.cond-chip {
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: #fdf6ee;
+  color: #a1703f;
+  font-size: 21rpx;
+}
+
+.cond-action {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  color: #d9782f;
+  font-weight: 600;
 }
 
 .result-count {
