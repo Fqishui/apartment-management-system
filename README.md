@@ -2,7 +2,7 @@
 
 毕业设计项目：面向住宅公寓的入住办理与物业服务管理系统。项目在原有「管理端 + 业主双端」的基础上，改造为 **系统管理端 / 物业服务端 / 业主双端** 的三平台结构，并引入 **ADMIN（系统管理员）/ OPERATOR（公寓运营人员）/ OWNER（业主）** 三类角色。
 
-改造过程严格保留原有入住、退房、审批、门禁、智能推荐与智能咨询业务逻辑，不重写核心 Service；收费业务作为独立模块新增（见第八节），采用模拟支付，不接入真实支付渠道。
+改造过程严格保留原有入住、退房、审批、门禁、智能推荐与智能咨询业务逻辑，不重写核心 Service；收费业务作为独立模块新增（见第八节）。演示环境采用「展示支付宝收款码 + 业主确认已支付」的方式完成缴费，由系统在事务内模拟核销并生成凭证；真实支付宝通道已按接口隔离实现，默认关闭，切换只需改配置。
 
 ## 一、平台与角色
 
@@ -42,7 +42,7 @@ apartment-system/
 ├─ scripts/
 │  ├─ api-smoke.ps1         # 三平台三角色接口巡检脚本
 │  └─ finance-smoke.ps1     # 收费与退款接口巡检脚本
-└─ sql/                     # 数据库脚本（01~05 按顺序执行）
+└─ sql/                     # 数据库脚本（01~08，初始化顺序见第四节）
 ```
 
 ## 四、数据库初始化
@@ -56,6 +56,21 @@ sql/03_seed_extra.sql    # 补充演示数据（咨询记录、访客车辆等�
 sql/04_seed_realistic.sql# 更贴近真实的演示数据
 sql/05_finance.sql       # 收费模块：room 增加 area/monthly_rent，新建收费相关表与种子数据
 sql/06_refund.sql        # 退款模块：退款申请/流水表，账单状态扩展 REFUNDING/REFUNDED
+```
+
+建表完成后，按下表选择一套演示数据（两者都自包含、可反复执行）：
+
+| 脚本 | 内容 | 适用场景 |
+| --- | --- | --- |
+| `sql/07_demo_reset.sql` | 精简版：保留基础资料，重建 3 条在住、12 张账单、1 条待审批申请、1 条访客与车辆 | 快速演示、临时重置 |
+| `sql/08_demo_full.sql` | 全量版：清空 28 张表后重建完整业务数据（见下） | 论文截图、完整业务演示、答辩 |
+
+`08_demo_full.sql` 的数据规模：4 栋 40 间房（在住 12、空置 26、停用 2）、15 个账号（1 管理员 / 2 物业 / 12 业主）、35 条申请与 61 条审批记录、20 张入住凭证、6 条收费规则与 67 张账单（已缴 42、待缴 22、逾期 3、退款中 1、已退款 1、作废 1）、44 笔缴费流水、3 笔退款、6 个门禁区域与 44 条权限、10 条公告与 27 条阅读记录、8 条访客与 8 条车辆、21 条咨询知识与 16 条对话记录、30 条登录日志与 40 条操作日志。脚本末尾会打印各表行数并做 7 项一致性自检（已缴账单必有一条流水、已入住房间必有在住记录、退款状态与账单状态一致等）。
+
+```powershell
+Get-Content .\sql\08_demo_full.sql -Raw -Encoding UTF8 | `
+  & "C:\ServBay\packages\defaultsqlserver\current\bin\mysql.exe" -h 127.0.0.1 -P 3306 `
+    -uroot --password=你的数据库密码 -D apartment_management
 ```
 
 连接配置位于 `backend/src/main/resources/application.yml`，默认读取环境变量 `MYSQL_USER`、`MYSQL_PASSWORD`，缺省为本机开发环境账号。
@@ -109,17 +124,17 @@ npm run dev:h5     # 默认 5173，被占用时自动顺延到 5174
 
 ## 六、演示账号
 
-所有演示账号密码均为 `123456`。
+所有演示账号密码均为 `123456`，来自 `sql/08_demo_full.sql`。
 
 | 账号 | 角色 | 说明 |
 | --- | --- | --- |
 | `admin` | ADMIN | 系统管理员，登录系统管理端（5173） |
 | `operator01` | OPERATOR | 公寓运营人员，登录物业服务端（5176） |
-| `operator02` | OPERATOR | 公寓运营人员（李静），可同时在线演示多账号协作 |
-| `zhangwei` | OWNER | 业主（张伟），已入住 A 栋 101，可演示退房与门禁 |
-| `lina` | OWNER | 业主（李娜），存在待审批申请，可演示审批流程 |
+| `operator02` | OPERATOR | 公寓运营人员（何佳琪），可同时在线演示多账号协作 |
+| `zhangwei` | OWNER | 业主（张伟），已入住 1 间，3 笔待缴账单（含 1 笔逾期）、6 笔已缴、4 条有效门禁，核心演示账号 |
+| `owner02` ~ `owner12` | OWNER | 其余 11 位业主（李静怡、王海涛、陈嘉豪、刘思远、赵雅琴、周文博、吴桐、郑晓东等），分别对应不同楼栋与账单/访客/车辆数据 |
 
-登录时前端会固定传入对应入口的角色，后端会校验「账号角色」与「登录入口」是否一致，不一致返回 `403 该账号不能从此入口登录`。
+登录时前端会固定传入对应入口的角色，后端会校验「账号角色」与「登录入口」是否一致，不一致返回 `403 该账号不能从此入口登录`，并记录一条 `ROLE_MISMATCH` 登录日志。
 
 ## 七、接口约定与权限边界
 
@@ -178,38 +193,34 @@ npm run dev:h5     # 默认 5173，被占用时自动顺延到 5174
 | `/api/operator/fee-rules`、`/api/operator/bills`、`/api/operator/payments`、`/api/operator/refunds` | ADMIN、OPERATOR | 收费标准维护、批量生成、手工补单、作废、线下收款、流水查询、退费审批 |
 | `/api/admin/finance/**` | ADMIN | 财务总览、账单查询、流水查询、退款查询（只读） |
 
-### 支付渠道（模拟支付 / 支付宝沙箱）
+### 支付方式（收款码核销 / 支付宝沙箱）
 
-默认 `ALIPAY_ENABLED=false`，走演示用模拟支付；开启后走支付宝沙箱收银台。两种模式共用同一套订单、账单与流水约束，切换只改配置、不改代码。
+**演示默认：收款码 + 确认核销。** 业主在缴费中心选择账单 → 弹出支付宝收款码 → 扫码付款后点「我已完成支付」→ `POST /api/owner/payments/{orderNo}/confirm` 在事务内把订单与账单置为已缴、写入缴费流水并生成凭证。
 
-| 项 | MOCK（默认） | ALIPAY（沙箱） |
+- 收款码图片：业主 PC 端 `frontend-owner/public/images/pay/alipay-qr.jpg`，手机端 `frontend-mobile/src/static/pay/alipay-qr.jpg`，替换图片即可换成自己的收款码。
+- 该方式仅做展示与流程演示，系统无法校验真实到账；正式使用需换成商户收款码或接入真实支付通道。
+
+**可选：支付宝沙箱通道。** 设置 `ALIPAY_ENABLED=true` 并注入沙箱 APPID／应用私钥／支付宝公钥（建议写在本地 `secrets/backend.env`，该目录已在 `.gitignore` 中）后，下单会返回收银台表单 `payForm`。
+
+| 项 | MOCK（默认） | ALIPAY（沙箱，可选） |
 | --- | --- | --- |
 | 下单 | 生成本地订单并返回 `orderNo` | 生成本地订单并返回 `payForm` 收银台表单 |
-| 置为已缴 | 前端调 `confirm` 接口 | 仅平台异步通知 `notify` 可入账，前端 `confirm` 会被拒绝 |
-| 水单 `pay_method` | `MOCK` | `ALIPAY`，备注记录支付宝交易号 |
+| 置为已缴 | 前端调 `confirm` 接口（即「我已完成支付」） | 仅平台异步通知 `notify` 或主动查询可入账，前端 `confirm` 会被拒绝 |
+| 流水 `pay_method` | `MOCK` | `ALIPAY`，备注记录支付宝交易号 |
 | 退款 | 直接写退款流水 | 先调 `alipay.trade.refund`，成功后再落库 |
 | 超时订单 | 保留待确认 | 定时任务每 5 分钟关单置 `CLOSED`，账单仍可重新发起 |
 
 开启步骤（沙箱）：
 
-1. 支付宝开放平台创建沙箱应用，取得 APPID、应用私钥、支付宝公钥
-2. 异步通知需公网可达：本地用 ngrok / frp 把 8080 暴露为 `https://xxx/api/payment/alipay/notify`
-3. 启动后端前注入环境变量（私钥只走环境变量，禁止提交仓库）：
-
-```powershell
-$env:ALIPAY_ENABLED="true"
-$env:ALIPAY_APP_ID="沙箱 APPID"
-$env:ALIPAY_PRIVATE_KEY="应用私钥"
-$env:ALIPAY_PUBLIC_KEY="支付宝公钥"
-$env:ALIPAY_NOTIFY_URL="https://你的公网域名/api/payment/alipay/notify"
-$env:ALIPAY_RETURN_URL="http://localhost:5175/#/bills"
-```
-
-4. 用沙箱买家账号付款；前端在新窗口打开收银台，并在后台轮询 `GET /api/owner/payments/orders/{orderNo}` 刷新账单状态
-5. 回调与查询双通道：配置了 `ALIPAY_NOTIFY_URL` 时以平台异步通知为准；没有公网地址时，轮询接口会主动调用支付宝「交易查询」，交易成功后同样入账，两条通道都做了幂等
+1. 支付宝开放平台创建沙箱应用，取得 APPID、应用私钥、支付宝公钥，并在沙箱应用的「功能列表」中添加所需支付能力
+2. 把密钥写入 `apartment-system/secrets/backend.env`（示例见同目录 `*.example`），或用环境变量注入；私钥禁止提交仓库
+3. 异步通知需公网可达：本地可用 ngrok / frp 把 8080 暴露为 `https://xxx/api/payment/alipay/notify`；不配置也能靠主动查询入账
+4. 用 `scripts/start-backend.ps1 -Restart -Foreground` 重启后端使配置生效
+5. 业主点「立即缴费」后前端整页提交收银台表单，支付完成后由 `ALIPAY_RETURN_URL`（默认 `http://localhost:5175/#/bills`）回到账单页，页面自动查单并提示结果
 6. `/api/payment/alipay/**` 不走 JWT，安全性依赖验签 + APPID 校验 + 金额校验，这是唯一能把真实渠道订单置为已缴的入口
 
-> `ALIPAY_NOTIFY_URL` 为可选项：本地开发没有公网地址时不配置也能跑通支付，只是入账由主动查询完成。生产环境建议配置公网回调，避免用户付完不回到页面时状态滞后。
+> 沙箱通道与收款码通道共用同一套订单、账单与流水约束，切换只改配置、不改代码。当前演示环境使用收款码核销，`ALIPAY_ENABLED=false`。
+
 
 不配置上述变量时接口行为与之前完全一致：确认支付在事务内把订单与账单置为已缴并写流水，`request_key` 唯一约束与「仅更新待缴状态」的条件更新双重防重复。
 
@@ -221,7 +232,24 @@ $env:ALIPAY_RETURN_URL="http://localhost:5175/#/bills"
 - 审批使用条件更新（`PENDING` / `REFUNDING`），并发请求只会成功一次；原 `payment_order`、`payment_record` 永久保留，不删除历史
 - 财务口径：`totalReceived` 只统计 `PAID`，`refundedAmount` / `refundedCount` 单独统计退款金额与笔数
 
-## 九、接口巡检
+## 九、智能推荐与移动端
+
+### 智能房源推荐
+
+- 四维加权匹配：户型 35%、面积 30%、楼宇 15%、描述特征 20%；未设置的维度不参与计算，剩余权重按比例归一
+- 入口：业主 PC 端「房源中心」的「智能推荐」页签、手机端「找房」的「智能推荐」页签；独立路由 `/pages/recommend/recommend` 保留用于兼容旧入口
+- 结果展示：匹配分与等级（≥85 高匹配、≥70 较高匹配、其余一般匹配）、逐维得分、可展开的推荐理由，并提示「推荐结果不预留房源」
+- 实现：仅对 `VACANT` 房间计算，返回候选总数与 TopN；算法与服务的单元测试见 `WeightedRecommendationAlgorithmTest`、`RoomRecommendationServiceTest`
+
+### 业主手机端（uni-app H5）
+
+- 底部 5 个 tab：首页 / 找房 / 缴费 / 公告 / 我的，图标位于 `src/static/tabbar`
+- 首页门户化：实景头图、在住卡片、待缴卡片、六宫格入口（智能推荐、我的申请、入住凭证、门禁、访客、车辆）、推荐房源、最新公告
+- 找房：单行筛选条（楼宇 / 状态 / 更多 / 房间号）+ 更多筛选（随数据动态生成的价格档位、面积、户型、朝向、排序）+ 已选条件胶囊（可单项移除或一键清空）+ 筛选条件本地缓存 + 列表骨架屏 + 图片渐进加载 + 详情返回恢复滚动位置
+- 缴费：账单列表与详情、收款码 +「我已完成支付」、缴费记录与凭证、退款申请
+- 与 PC 端共用同一套后端接口，登录入口固定为 `OWNER`
+
+## 十、接口巡检
 
 后端启动后可执行三平台三角色巡检脚本（含登录、角色入口校验、权限矩阵、业主端、物业运营端、管理端、异常分支共 68 项）：
 
@@ -239,8 +267,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File apartment-system\scripts\fin
 
 收费巡检会在库中留下少量测试账单与退款记录，脚本末尾会打印对应的清理 SQL。
 
-## 十、其他说明
+## 十一、其他说明
 
 - 运行期生成文件（导出报表、入住凭证等）位于 `backend/data/files`，已在 `.gitignore` 中排除。
 - 三个 Web 工程使用独立端口与独立本地存储键，可在同一浏览器同时登录不同角色。
-- 收费业务默认模拟支付，可通过环境变量切换到支付宝沙箱（见「支付渠道」一节）；微信支付、支付对账文件、退款撤销、押金结算与欠费滞纳金未纳入本期范围。
+- 收款码图片随仓库提供（`frontend-owner/public/images/pay/alipay-qr.jpg`、`frontend-mobile/src/static/pay/alipay-qr.jpg`），正式对外发布前建议替换为占位图或商户收款码。
+- 本地密钥（支付宝沙箱、智谱 API Key）放在 `apartment-system/secrets/`，该目录已在 `.gitignore` 中排除，请勿提交。
+- 收费业务演示采用收款码核销，可通过环境变量切换到支付宝沙箱（见「支付方式」一节）；微信支付、支付对账文件、退款撤销、押金结算与欠费滞纳金未纳入本期范围。
