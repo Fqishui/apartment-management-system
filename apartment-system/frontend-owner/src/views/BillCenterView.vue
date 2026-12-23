@@ -304,7 +304,11 @@ import {
   paymentChannel,
   requestBillRefund
 } from '@/api'
-import { openAlipayCashier, pollOrderPaid } from '@/utils/alipay'
+import {
+  openAlipayCashier,
+  rememberPendingOrder,
+  takePendingOrder
+} from '@/utils/alipay'
 import { labelOf, tagTypeOf } from '@/utils/dict'
 import { formatDate, formatDateTime } from '@/utils/format'
 
@@ -501,22 +505,15 @@ async function submitPay() {
       terminal: 'PC'
     })
 
-    // 后端返回收银台表单时走支付宝跳转，否则维持原有模拟支付流程
+    // 后端返回收银台表单时整页跳转支付宝，否则维持原有模拟支付流程
     if (order.payForm) {
+      rememberPendingOrder(order.orderNo)
       if (!openAlipayCashier(order.payForm)) {
-        ElMessage.warning('浏览器拦截了新窗口，请允许弹出窗口后重试')
+        ElMessage.warning('无法打开支付宝收银台，请稍后重试')
         return
       }
       payVisible.value = false
-      ElMessage.info('已打开支付宝收银台，支付完成后本页会自动刷新')
-      pollOrderPaid(order.orderNo, paymentOrderStatus).then(async (paid) => {
-        if (paid) {
-          ElMessage.success('支付成功')
-          await loadAll()
-        } else {
-          ElMessage.warning('支付结果确认中，请稍后刷新页面查看')
-        }
-      })
+      ElMessage.info('正在跳转支付宝收银台，支付完成后会自动返回本页')
       return
     }
 
@@ -583,10 +580,33 @@ async function loadPayChannel() {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   loadPayChannel()
-  loadAll()
+  await loadAll()
+  await checkPendingOrder()
 })
+
+/** 从支付宝收银台跳回后，确认上一次支付是否已成功 */
+async function checkPendingOrder() {
+  const orderNo = takePendingOrder()
+  if (!orderNo) {
+    return
+  }
+  for (let i = 0; i < 3; i += 1) {
+    try {
+      const data = await paymentOrderStatus(orderNo)
+      if (data && data.orderStatus === 'PAID') {
+        ElMessage.success('支付成功，账单已更新')
+        await loadAll()
+        return
+      }
+    } catch (e) {
+      // 查询失败时继续重试
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+  }
+  ElMessage.info('支付结果确认中，请稍后刷新查看')
+}
 </script>
 
 <style scoped>

@@ -1,18 +1,49 @@
-// 支付宝收银台能力：写入自动提交表单、轮询订单支付结果
+// 支付宝收银台能力：在当页提交收银台表单、回跳后确认订单结果
 
 /**
- * 把后端返回的收银台表单 HTML 写入新窗口，由其自动提交到支付宝。
- * 返回 false 表示新窗口被浏览器拦截。
+ * 直接把后端返回的收银台表单提交到当前页面。
+ * 浏览器会拦截「接口返回后再 window.open」的新窗口，整页跳转更可靠；
+ * 支付完成后由支付宝 return_url 回到账单页。
  */
 export function openAlipayCashier(payForm) {
-  const win = window.open('', '_blank')
-  if (!win) {
+  if (!payForm || typeof document === 'undefined' || !document.body) {
     return false
   }
-  win.document.open()
-  win.document.write(payForm)
-  win.document.close()
+  const holder = document.createElement('div')
+  holder.style.display = 'none'
+  holder.innerHTML = payForm
+  document.body.appendChild(holder)
+  const form = holder.querySelector('form')
+  if (!form) {
+    holder.remove()
+    return false
+  }
+  form.submit()
   return true
+}
+
+const PENDING_ORDER_KEY = 'owner_pending_alipay_order'
+
+/** 跳转前记住订单号，回到账单页后据此确认支付结果 */
+export function rememberPendingOrder(orderNo) {
+  try {
+    sessionStorage.setItem(PENDING_ORDER_KEY, orderNo)
+  } catch (e) {
+    // 无 sessionStorage 时忽略，最多影响回跳后的自动刷新
+  }
+}
+
+/** 取出并清除待确认订单号，避免重复提示 */
+export function takePendingOrder() {
+  try {
+    const value = sessionStorage.getItem(PENDING_ORDER_KEY)
+    if (value) {
+      sessionStorage.removeItem(PENDING_ORDER_KEY)
+    }
+    return value
+  } catch (e) {
+    return null
+  }
 }
 
 /**
