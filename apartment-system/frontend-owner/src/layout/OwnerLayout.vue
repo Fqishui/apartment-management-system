@@ -55,19 +55,25 @@
             <el-icon><Bell /></el-icon>
           </button>
 
-          <el-dropdown trigger="click" @command="onCommand">
-            <span class="user">
-              <el-avatar :size="30" class="avatar">{{ avatarText }}</el-avatar>
-              <span class="user-name">{{ auth.displayName }}</span>
-              <el-icon><ArrowDown /></el-icon>
+          <el-dropdown trigger="hover" placement="bottom-end" @command="onCommand">
+            <span class="my-entry" :class="{ active: isMineActive }">
+              <el-icon><User /></el-icon>
+              <span>我的</span>
+              <el-icon class="my-caret"><ArrowDown /></el-icon>
             </span>
 
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item disabled>
-                  {{ auth.user && auth.user.username }}
+                  {{ auth.displayName || (auth.user && auth.user.username) }}
                 </el-dropdown-item>
-                <el-dropdown-item command="profile">个人资料</el-dropdown-item>
+                <el-dropdown-item
+                  v-for="item in myItems"
+                  :key="item.path"
+                  :command="item.path"
+                >
+                  {{ item.title }}
+                </el-dropdown-item>
                 <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -168,7 +174,8 @@ const navGroups = computed(() => {
     groups.get(item.menuGroup).push(item)
   })
 
-  return GROUP_ORDER.filter(name => groups.has(name)).map(name => {
+  // 「我的」不再占用导航中的位置，改为右侧入口，取代原头像下拉
+  return GROUP_ORDER.filter(name => groups.has(name) && name !== '我的').map(name => {
     const items = [...groups.get(name)].sort((a, b) => a.menuOrder - b.menuOrder)
     const active =
       route.meta?.menuGroup === name ||
@@ -188,23 +195,24 @@ const navGroups = computed(() => {
   })
 })
 
-const avatarText = computed(() => {
-  const name = auth.displayName
-  return name ? name.slice(0, 1) : '业'
+// 「我的」入口下的菜单项，直接复用路由 meta 的标题与排序
+const myItems = computed(() => {
+  return menuItems.value
+    .filter(item => item.menuGroup === '我的')
+    .sort((a, b) => a.menuOrder - b.menuOrder)
+})
+
+const isMineActive = computed(() => {
+  return (
+    route.meta?.menuGroup === '我的' ||
+    myItems.value.some(item => route.path === item.path || route.path.startsWith(`${item.path}/`))
+  )
 })
 
 async function onCommand(command) {
-  if (command === 'profile') {
-    router.push('/profile')
-    return
-  }
-
-  if (command === 'bills') {
-    router.push('/bills')
-    return
-  }
-
+  // 除退出登录外，命令值就是目标路由路径
   if (command !== 'logout') {
+    router.push(command)
     return
   }
 
@@ -417,20 +425,40 @@ async function onCommand(command) {
   border-color: rgba(224, 124, 53, 0.45);
 }
 
-.user {
-  display: flex;
+/* 右侧「我的」入口：替代原来的头像下拉 */
+.my-entry {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  cursor: pointer;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(35, 45, 60, 0.1);
+  background: #fff;
   color: var(--text-main);
   font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
   outline: none;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
 }
 
-.avatar {
-  background: #fdeee0;
+.my-entry:hover {
+  color: #c1662a;
+  border-color: rgba(224, 124, 53, 0.45);
+  background: #fffaf5;
+}
+
+.my-entry.active {
+  border-color: rgba(224, 124, 53, 0.45);
+  background: #fdf1e5;
   color: #c1662a;
   font-weight: 600;
+}
+
+.my-caret {
+  font-size: 12px;
+  opacity: 0.6;
 }
 
 .site-main {
@@ -525,7 +553,7 @@ async function onCommand(command) {
     font-size: 13.5px;
   }
 
-  .user-name {
+  .icon-btn {
     display: none;
   }
 }
