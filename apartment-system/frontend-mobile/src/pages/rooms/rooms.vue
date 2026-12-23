@@ -290,7 +290,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import { listBuildings, pageRooms } from '@/utils/api'
 import { roomStatusMap, labelOf, typeOf } from '@/utils/dict'
@@ -323,10 +323,18 @@ const pageSize = 10
 const MAX_LOCAL_POOL = 100
 const loading = ref(false)
 
-/** 更多筛选已生效的条件 */
-const moreFilter = ref({ price: '', area: '', layout: '', orientation: '', sort: '' })
+/** 上次「更多」筛选条件的本地缓存键 */
+const MORE_FILTER_KEY = 'owner_rooms_more_filter'
+
+/** 更多筛选的空条件模板，草稿与生效条件都基于它 */
+function emptyMoreFilter() {
+  return { price: '', area: '', layout: '', orientation: '', sort: '' }
+}
+
+/** 更多筛选已生效的条件（进入页面时从本地缓存恢复） */
+const moreFilter = ref(emptyMoreFilter())
 /** 更多筛选面板里的草稿条件，点「确定」才生效 */
-const moreDraft = ref({ price: '', area: '', layout: '', orientation: '', sort: '' })
+const moreDraft = ref(emptyMoreFilter())
 /** 本地筛选模式下的全量候选房源（价格/面积/户型/朝向为前端展示口径） */
 const localPool = ref([])
 
@@ -365,6 +373,56 @@ const statusFilters = [
   { label: '可申请', value: 'VACANT' },
   { label: '已入住', value: 'OCCUPIED' }
 ]
+
+/** 只接受当前选项表里仍存在的值，避免旧缓存的档位或字段结构影响筛选 */
+function restoreMoreFilter() {
+  let cached = null
+  try {
+    cached = uni.getStorageSync(MORE_FILTER_KEY)
+  } catch (e) {
+    cached = null
+  }
+  if (!cached || typeof cached !== 'object') {
+    return emptyMoreFilter()
+  }
+
+  const restored = emptyMoreFilter()
+  if (priceOptions.some((item) => item.value === cached.price)) {
+    restored.price = cached.price
+  }
+  if (areaOptions.some((item) => item.value === cached.area)) {
+    restored.area = cached.area
+  }
+  if (layoutOptions.some((item) => item.value === cached.layout)) {
+    restored.layout = cached.layout
+  }
+  if (orientationOptions.some((item) => item.value === cached.orientation)) {
+    restored.orientation = cached.orientation
+  }
+  if (sortOptions.some((item) => item.value === cached.sort)) {
+    restored.sort = cached.sort
+  }
+  return restored
+}
+
+/** 缓存最近一次「更多」筛选：有条件时写入，全部清空时移除 */
+function cacheMoreFilter(value) {
+  try {
+    const hasValue = ['price', 'area', 'layout', 'orientation', 'sort'].some((key) => value[key])
+    if (hasValue) {
+      uni.setStorageSync(MORE_FILTER_KEY, { ...value })
+      return
+    }
+    uni.removeStorageSync(MORE_FILTER_KEY)
+  } catch (e) {
+    // 缓存失败不影响筛选本身
+  }
+}
+
+// 进入页面先恢复上次筛选，再监听变化持续写回本地
+moreFilter.value = restoreMoreFilter()
+moreDraft.value = { ...moreFilter.value }
+watch(moreFilter, cacheMoreFilter, { deep: true })
 
 onLoad(async (options) => {
   // 支持从其他入口带参进入推荐页签
