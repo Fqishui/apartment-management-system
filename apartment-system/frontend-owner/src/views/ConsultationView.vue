@@ -579,7 +579,7 @@ onMounted(loadSessions)
   place-items: center;
   margin: 0 auto 16px;
   border-radius: 17px;
-  background: #eaf0ff;
+  background: #fdeee0;
   color: var(--brand);
   font-size: 25px;
 }
@@ -653,7 +653,7 @@ onMounted(loadSessions)
 
 .message-avatar {
   color: var(--brand);
-  background: #eaf0ff;
+  background: #fdeee0;
 }
 
 .user-avatar {

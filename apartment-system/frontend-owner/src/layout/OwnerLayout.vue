@@ -1,67 +1,47 @@
 <template>
   <div class="owner-layout">
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-mark">寓</div>
-        <div class="brand-text">
-          <div class="brand-name">住宅公寓服务</div>
-          <div class="brand-sub">业主服务平台</div>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <div class="brand" @click="router.push('/dashboard')">
+          <div class="brand-mark">寓</div>
+          <div class="brand-text">
+            <div class="brand-name">住宅公寓服务</div>
+            <div class="brand-sub">业主服务平台</div>
+          </div>
         </div>
-      </div>
 
-      <el-menu
-        :default-active="activeMenu"
-        router
-        class="side-menu"
-        background-color="transparent"
-        text-color="#b9c7e2"
-        active-text-color="#ffffff"
-      >
-        <template v-for="group in menuGroups" :key="group.name">
-          <!-- 只有一个菜单项的分组直接显示，避免多一层折叠 -->
-          <el-menu-item
-            v-if="group.items.length === 1"
-            :index="group.items[0].path"
-          >
-            <el-icon>
-              <component :is="group.items[0].icon" />
-            </el-icon>
-            <span>{{ group.items[0].title }}</span>
-          </el-menu-item>
-
-          <!-- 多个菜单项的分组使用子菜单 -->
-          <el-sub-menu v-else :index="group.name">
-            <template #title>
-              <el-icon>
-                <component :is="group.icon" />
-              </el-icon>
-              <span>{{ group.name }}</span>
-            </template>
-
-            <el-menu-item
-              v-for="item in group.items"
-              :key="item.path"
-              :index="item.path"
+        <nav class="site-nav">
+          <template v-for="group in navGroups" :key="group.name">
+            <!-- 单页分组直接是链接 -->
+            <router-link
+              v-if="group.items.length === 1"
+              :to="group.items[0].path"
+              class="nav-link"
+              :class="{ active: group.active }"
             >
-              <el-icon>
-                <component :is="item.icon" />
-              </el-icon>
-              <span>{{ item.title }}</span>
-            </el-menu-item>
-          </el-sub-menu>
-        </template>
-      </el-menu>
+              {{ group.label }}
+            </router-link>
 
-      <div class="side-footer">© 2026 住宅公寓管理系统</div>
-    </aside>
+            <!-- 多页分组：悬浮展开 -->
+            <div v-else class="nav-item" :class="{ active: group.active }">
+              <span class="nav-link">{{ group.label }}</span>
+              <div class="nav-drop">
+                <router-link
+                  v-for="item in group.items"
+                  :key="item.path"
+                  :to="item.path"
+                  class="nav-drop-link"
+                  :class="{ active: item.path === route.path }"
+                >
+                  <el-icon><component :is="item.icon" /></el-icon>
+                  <span>{{ item.title }}</span>
+                </router-link>
+              </div>
+            </div>
+          </template>
+        </nav>
 
-    <div class="main">
-      <header class="topbar">
-        <div class="topbar-title">{{ route.meta.title }}</div>
-
-        <div class="topbar-right">
-          <span class="today">{{ today }}</span>
-
+        <div class="header-right">
           <el-tag
             v-if="auth.auditStatus === 'PENDING'"
             type="warning"
@@ -71,11 +51,13 @@
             账号待审核
           </el-tag>
 
+          <button class="icon-btn" type="button" title="公告通知" @click="router.push('/notices')">
+            <el-icon><Bell /></el-icon>
+          </button>
+
           <el-dropdown trigger="click" @command="onCommand">
             <span class="user">
-              <el-avatar :size="30" class="avatar">
-                {{ avatarText }}
-              </el-avatar>
+              <el-avatar :size="30" class="avatar">{{ avatarText }}</el-avatar>
               <span class="user-name">{{ auth.displayName }}</span>
               <el-icon><ArrowDown /></el-icon>
             </span>
@@ -85,26 +67,47 @@
                 <el-dropdown-item disabled>
                   {{ auth.user && auth.user.username }}
                 </el-dropdown-item>
-                <el-dropdown-item command="profile">
-                  个人资料
-                </el-dropdown-item>
-                <el-dropdown-item command="logout" divided>
-                  退出登录
-                </el-dropdown-item>
+                <el-dropdown-item command="profile">个人资料</el-dropdown-item>
+                <el-dropdown-item command="bills">我的账单</el-dropdown-item>
+                <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
         </div>
-      </header>
+      </div>
+    </header>
 
-      <main class="content">
+    <main class="site-main">
+      <div class="shell main-inner">
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <component :is="Component" />
           </transition>
         </router-view>
-      </main>
-    </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <div class="footer-brand">
+          <div class="footer-mark">寓</div>
+          <div>
+            <div class="footer-name">住宅公寓管理系统</div>
+            <div class="footer-sub">让租房、入住与生活服务都在一个地方完成</div>
+          </div>
+        </div>
+
+        <div class="footer-links">
+          <router-link to="/rooms">找房</router-link>
+          <router-link to="/stays">我的入住</router-link>
+          <router-link to="/bills">缴费中心</router-link>
+          <router-link to="/notices">公告通知</router-link>
+          <router-link to="/consultation">智能咨询</router-link>
+        </div>
+
+        <div class="footer-copy">© 2026 住宅公寓管理系统 · 业主服务端</div>
+      </div>
+    </footer>
   </div>
 </template>
 
@@ -118,9 +121,23 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
-// 从路由配置中读取所有需要显示的菜单项
+// 顶部导航展示名：分组名面向业主做口语化改写，个人中心收进头像菜单
+const GROUP_LABEL = {
+  工作台: '首页',
+  我的房屋: '找房',
+  业务办理: '我的申请',
+  缴费中心: '缴费',
+  生活服务: '生活服务',
+  物业助手: '智能咨询'
+}
+
+// 导航顺序，未列出的分组不出现在顶部导航里
+const GROUP_ORDER = ['工作台', '我的房屋', '业务办理', '缴费中心', '生活服务', '物业助手']
+
+// 从路由 meta 读取菜单项，保证菜单与路由始终同源
 const menuItems = computed(() => {
-  return router.getRoutes()
+  return router
+    .getRoutes()
     .filter(item => {
       return (
         item.meta?.showInMenu === true &&
@@ -139,49 +156,50 @@ const menuItems = computed(() => {
     }))
 })
 
-// 按 menuGroup 分组，并按照 menuOrder 排序
-const menuGroups = computed(() => {
+const navGroups = computed(() => {
   const groups = new Map()
 
   menuItems.value.forEach(item => {
+    if (!GROUP_LABEL[item.menuGroup]) {
+      return
+    }
     if (!groups.has(item.menuGroup)) {
       groups.set(item.menuGroup, [])
     }
-
     groups.get(item.menuGroup).push(item)
   })
 
-  return Array.from(groups.entries()).map(([name, items]) => {
-    const sortedItems = [...items].sort((a, b) => {
-      return a.menuOrder - b.menuOrder
+  return GROUP_ORDER.filter(name => groups.has(name)).map(name => {
+    const items = [...groups.get(name)].sort((a, b) => a.menuOrder - b.menuOrder)
+    const active = items.some(item => {
+      if (item.path === '/dashboard') {
+        return route.path === '/dashboard'
+      }
+      return route.path === item.path || route.path.startsWith(`${item.path}/`)
     })
 
     return {
       name,
-      items: sortedItems,
-      icon: sortedItems[0]?.icon || 'Menu'
+      label: GROUP_LABEL[name],
+      items,
+      active
     }
   })
 })
-
-// 当前路由路径作为菜单高亮索引
-const activeMenu = computed(() => route.path)
 
 const avatarText = computed(() => {
   const name = auth.displayName
   return name ? name.slice(0, 1) : '业'
 })
 
-const today = new Date().toLocaleDateString('zh-CN', {
-  year: 'numeric',
-  month: 'long',
-  day: 'numeric',
-  weekday: 'long'
-})
-
 async function onCommand(command) {
   if (command === 'profile') {
     router.push('/profile')
+    return
+  }
+
+  if (command === 'bills') {
+    router.push('/bills')
     return
   }
 
@@ -208,134 +226,194 @@ async function onCommand(command) {
 <style scoped>
 .owner-layout {
   display: flex;
-  height: 100vh;
-  overflow: hidden;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--page-bg);
 }
 
-.sidebar {
-  width: 226px;
-  flex-shrink: 0;
-  background: linear-gradient(
-    180deg,
-    var(--sidebar-bg) 0%,
-    var(--sidebar-bg-2) 100%
-  );
+.shell {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* 顶部固定导航：站点式头部，而不是侧边栏后台 */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(35, 45, 60, 0.07);
+}
+
+.header-inner {
   display: flex;
-  flex-direction: column;
-  padding: 18px 12px;
+  align-items: center;
+  gap: 28px;
+  height: 72px;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 8px 20px;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 .brand-mark {
   width: 38px;
   height: 38px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #4a7dff, #2f63f2);
+  border-radius: 11px;
+  background: linear-gradient(135deg, #e78f4a, #d4702c);
   color: #fff;
   font-size: 18px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 16px rgba(47, 99, 242, 0.35);
+  box-shadow: 0 6px 16px rgba(212, 112, 44, 0.32);
 }
 
 .brand-name {
-  color: #fff;
   font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
+  font-weight: 650;
+  letter-spacing: 0.4px;
+  color: var(--text-main);
 }
 
 .brand-sub {
-  color: #7f90b2;
+  margin-top: 2px;
   font-size: 11px;
-  margin-top: 3px;
   letter-spacing: 1px;
+  color: var(--text-sub);
 }
 
-.side-menu {
-  border-right: none;
-  flex: 1;
-  overflow-y: auto;
-}
-
-.side-menu :deep(.el-menu-item),
-.side-menu :deep(.el-sub-menu__title) {
-  height: 44px;
-  line-height: 44px;
-  margin-bottom: 4px;
-  border-radius: 8px;
-  font-size: 14px;
-}
-
-.side-menu :deep(.el-menu-item:hover),
-.side-menu :deep(.el-sub-menu__title:hover) {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.side-menu :deep(.el-menu-item.is-active) {
-  background: linear-gradient(90deg, #2f63f2, #4a7dff);
-  box-shadow: 0 6px 14px rgba(47, 99, 242, 0.35);
-}
-
-/* 子菜单中的菜单项 */
-.side-menu :deep(.el-sub-menu .el-menu-item) {
-  min-width: 0;
-  padding-left: 42px !important;
-}
-
-/* 子菜单展开时保持透明背景 */
-.side-menu :deep(.el-sub-menu .el-menu) {
-  background: transparent;
-}
-
-.side-footer {
-  color: #5d6d8c;
-  font-size: 11px;
-  text-align: center;
-  padding-top: 12px;
-}
-
-.main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.topbar {
-  height: 60px;
-  flex-shrink: 0;
-  background: #fff;
+.site-nav {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 24px;
-  box-shadow: 0 1px 8px rgba(20, 40, 90, 0.06);
-  z-index: 10;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
 }
 
-.topbar-title {
-  font-size: 16px;
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+  white-space: nowrap;
+}
+
+.nav-link:hover {
+  background: rgba(224, 124, 53, 0.09);
+  color: #c1662a;
+}
+
+.nav-link.active {
+  background: #fdf1e5;
+  color: #c1662a;
   font-weight: 600;
 }
 
-.topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 18px;
+.nav-item {
+  position: relative;
 }
 
-.today {
-  font-size: 12px;
+.nav-item .nav-link::after {
+  content: '';
+  width: 0;
+  height: 0;
+  margin-left: 6px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 4px solid currentColor;
+  opacity: 0.55;
+}
+
+.nav-item.active > .nav-link {
+  color: #c1662a;
+  font-weight: 600;
+}
+
+.nav-drop {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  min-width: 168px;
+  padding: 8px;
+  border: 1px solid rgba(35, 45, 60, 0.08);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 32px rgba(26, 33, 44, 0.12);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s;
+}
+
+.nav-item:hover .nav-drop,
+.nav-item:focus-within .nav-drop {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.nav-drop-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  color: var(--text-main);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+
+.nav-drop-link:hover {
+  background: #f8f5f1;
+  color: #c1662a;
+}
+
+.nav-drop-link.active {
+  background: #fdf1e5;
+  color: #c1662a;
+  font-weight: 600;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(35, 45, 60, 0.1);
+  border-radius: 50%;
+  background: #fff;
   color: var(--text-sub);
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.icon-btn:hover {
+  color: #c1662a;
+  border-color: rgba(224, 124, 53, 0.45);
 }
 
 .user {
@@ -349,15 +427,81 @@ async function onCommand(command) {
 }
 
 .avatar {
-  background: var(--brand-light);
-  color: var(--brand);
+  background: #fdeee0;
+  color: #c1662a;
   font-weight: 600;
 }
 
-.content {
+.site-main {
   flex: 1;
-  overflow-y: auto;
-  background: var(--page-bg);
+}
+
+.main-inner {
+  padding: 24px 24px 48px;
+}
+
+.site-footer {
+  background: #232d3b;
+  color: #c9d2de;
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 26px 24px;
+}
+
+.footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.footer-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #e78f4a, #d4702c);
+  color: #fff;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.footer-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.footer-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #8d9aab;
+}
+
+.footer-links {
+  display: flex;
+  gap: 18px;
+  font-size: 13px;
+}
+
+.footer-links a {
+  color: #c9d2de;
+  text-decoration: none;
+}
+
+.footer-links a:hover {
+  color: #f0a868;
+}
+
+.footer-copy {
+  font-size: 12px;
+  color: #7f8b9c;
 }
 
 .fade-enter-active,
@@ -370,29 +514,17 @@ async function onCommand(command) {
   opacity: 0;
 }
 
-/* 1280 宽屏下收窄侧栏与顶栏 */
-@media (max-width: 1366px) {
-  .sidebar {
-    width: 200px;
-    padding: 14px 10px;
+@media (max-width: 1100px) {
+  .header-inner {
+    gap: 16px;
   }
 
-  .brand-name {
-    font-size: 14px;
+  .nav-link {
+    padding: 0 10px;
+    font-size: 13.5px;
   }
 
-  .side-menu :deep(.el-menu-item),
-  .side-menu :deep(.el-sub-menu__title) {
-    height: 42px;
-    line-height: 42px;
-    font-size: 13px;
-  }
-
-  .topbar {
-    padding: 0 18px;
-  }
-
-  .today {
+  .user-name {
     display: none;
   }
 }

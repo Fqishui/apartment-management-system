@@ -456,8 +456,8 @@ onBeforeUnmount(() => {
 }
 
 .type-chip.is-primary {
-  background: #eef4fd;
-  color: #2f63f2;
+  background: #fdf1e5;
+  color: #c1662a;
 }
 
 .type-chip.is-warning {
@@ -513,9 +513,9 @@ onBeforeUnmount(() => {
 }
 
 .status-chip.is-primary {
-  background: #eef4fd;
-  color: #2f63f2;
-  box-shadow: inset 0 0 0 1px rgba(47, 99, 242, 0.18);
+  background: #fdf1e5;
+  color: #c1662a;
+  box-shadow: inset 0 0 0 1px rgba(193, 102, 42, 0.18);
 }
 
 .app-remark {
@@ -656,8 +656,8 @@ onBeforeUnmount(() => {
 }
 
 .timeline-item.is-completed .timeline-node {
-  background: #eef4fd;
-  color: #2f63f2;
+  background: #fdf1e5;
+  color: #c1662a;
 }
 
 .timeline-item.is-pending .timeline-node {

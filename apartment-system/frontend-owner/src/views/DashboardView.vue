@@ -1,18 +1,37 @@
 <template>
   <div class="page dashboard-page">
-    <div class="welcome">
-      <div>
+    <section class="hero">
+      <div class="hero-text">
+        <div class="hero-eyebrow">业主服务 · 居住生活一站式</div>
         <h2>{{ greeting }}，{{ auth.displayName || '业主' }}</h2>
-        <p>欢迎使用住宅公寓服务平台，及时了解房屋状态和物业服务动态。</p>
+        <p class="hero-desc">
+          在这里浏览实景房源、发起入住申请、在线缴费，也能预约访客与登记车牌。
+        </p>
+
+        <div class="hero-actions">
+          <el-button type="primary" round @click="router.push('/rooms')">
+            看看在租房源
+          </el-button>
+          <el-button round plain @click="router.push('/bills')">我的账单</el-button>
+        </div>
+
+        <div class="hero-points">
+          <span>实景房源</span>
+          <span>在线办理入住</span>
+          <span>押金原路退回</span>
+        </div>
       </div>
 
-      <div class="welcome-badge">
-        <span class="badge-label">账号状态</span>
-        <el-tag :type="tagTypeOf(auditStatusMap, currentAuditStatus)" effect="light">
-          {{ labelOf(auditStatusMap, currentAuditStatus) }}
-        </el-tag>
+      <div class="hero-media">
+        <img src="/images/rooms/room-6.jpg" alt="公寓实景" />
+        <div class="hero-badge">
+          <span class="badge-label">账号状态</span>
+          <el-tag :type="tagTypeOf(auditStatusMap, currentAuditStatus)" effect="light">
+            {{ labelOf(auditStatusMap, currentAuditStatus) }}
+          </el-tag>
+        </div>
       </div>
-    </div>
+    </section>
 
     <el-alert
       v-if="currentAuditStatus === 'PENDING'"
@@ -602,39 +621,125 @@ onMounted(loadDashboard)
   padding-bottom: 24px;
 }
 
-.welcome {
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid rgba(224, 124, 53, 0.14);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 14px 34px rgba(63, 45, 28, 0.08);
+}
+
+.hero-text {
+  padding: 34px 34px 30px;
+}
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #fdf1e5;
+  color: #b9662a;
+  font-size: 12px;
+  letter-spacing: 0.6px;
+}
+
+.hero h2 {
+  margin: 14px 0 10px;
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: 0.4px;
+  color: var(--text-main);
+}
+
+.hero-desc {
+  margin: 0;
+  max-width: 420px;
+  color: var(--text-sub);
+  font-size: 13.5px;
+  line-height: 1.8;
+}
+
+.hero-actions {
+  display: flex;
+  gap: 12px;
+  margin: 22px 0 18px;
+}
+
+.hero-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  color: #8a7f74;
+  font-size: 12.5px;
+}
+
+.hero-points span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hero-points span::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #e08a48;
+}
+
+.hero-media {
+  position: relative;
+  min-height: 240px;
+  background: #f2ece5;
+}
+
+.hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hero-badge {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 24px 26px;
-  border-radius: var(--card-radius);
-  background: linear-gradient(120deg, #1f4bd0 0%, #2f63f2 55%, #4a7dff 100%);
-  color: #fff;
-  box-shadow: 0 12px 28px rgba(47, 99, 242, 0.2);
-}
-
-.welcome h2 {
-  margin: 0 0 8px;
-  font-size: 22px;
-  letter-spacing: 0.5px;
-}
-
-.welcome p {
-  margin: 0;
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.welcome-badge {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
   gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 18px rgba(31, 40, 54, 0.14);
 }
 
 .badge-label {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--text-sub);
+}
+
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero-text {
+    padding: 26px 22px 22px;
+  }
+
+  .hero h2 {
+    font-size: 22px;
+  }
+
+  .hero-media {
+    min-height: 180px;
+  }
 }
 
 .audit-alert {
@@ -792,7 +897,7 @@ onMounted(loadDashboard)
   width: 48px;
   height: 48px;
   border-radius: 12px;
-  background: #eaf0ff;
+  background: #fdeee0;
   font-size: 23px;
 }
 

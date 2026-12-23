@@ -1,16 +1,16 @@
 :root {
-  --brand: #2f63f2;
-  --brand-deep: #1f4bd0;
-  --brand-light: #eaf0ff;
+  --brand: #d9782f;
+  --brand-deep: #b86119;
+  --brand-light: #fdeee0;
   --sidebar-bg: #101a2f;
   --sidebar-bg-2: #17243f;
-  --text-main: #1f2d3d;
-  --text-sub: #6b7a90;
-  --page-bg: #f4f6fb;
+  --text-main: #232b36;
+  --text-sub: #6f7b8c;
+  --page-bg: #f7f4ef;
   --card-radius: 12px;
-  --border-color: #e9edf4;
+  --border-color: #ece7e1;
   --surface-bg: #ffffff;
-  --el-color-primary: #2f63f2;
+  --el-color-primary: #d9782f;
   --el-border-radius-base: 8px;
   --el-border-radius-small: 6px;
 }

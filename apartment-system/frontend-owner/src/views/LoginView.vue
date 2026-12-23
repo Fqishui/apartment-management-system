@@ -182,7 +182,7 @@ async function submit() {
   width: 40px;
   height: 40px;
   border-radius: 11px;
-  background: linear-gradient(135deg, #4a7dff, #2f63f2);
+  background: linear-gradient(135deg, #e78f4a, #d4702c);
   display: flex;
   align-items: center;
   justify-content: center;

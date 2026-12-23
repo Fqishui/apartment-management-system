@@ -148,7 +148,7 @@ async function submit() {
   width: 42px;
   height: 42px;
   border-radius: 11px;
-  background: linear-gradient(135deg, #4a7dff, #2f63f2);
+  background: linear-gradient(135deg, #e78f4a, #d4702c);
   color: #fff;
   font-size: 20px;
   font-weight: 700;

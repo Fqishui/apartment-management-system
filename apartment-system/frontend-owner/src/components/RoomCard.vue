@@ -360,8 +360,8 @@ watch(
 .hit-tag {
   padding: 3px 9px;
   border-radius: 999px;
-  background: #eef4fd;
-  color: #2f63f2;
+  background: #fdf1e5;
+  color: #c1662a;
   font-size: 11.5px;
   font-weight: 500;
   line-height: 1.5;
