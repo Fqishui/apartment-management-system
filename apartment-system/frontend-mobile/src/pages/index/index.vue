@@ -73,7 +73,7 @@
       <scroll-view v-if="recommendRooms.length" scroll-x class="rec-scroll">
         <view class="rec-line">
           <view v-for="room in recommendRooms" :key="room.id" class="rec-card" @click="openRoom(room)">
-            <image class="rec-img" :src="roomImage(room)" mode="aspectFill" />
+            <image class="rec-img" :src="roomImage(room)" mode="aspectFill" lazy-load />
             <view class="rec-body">
               <text class="rec-name">{{ room.buildingName }} · {{ room.roomNumber }}</text>
               <text class="rec-meta">{{ roomLayout(room) }} · {{ roomArea(room) }} ㎡</text>

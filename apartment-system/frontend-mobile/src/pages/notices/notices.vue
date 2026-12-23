@@ -56,8 +56,9 @@
       </view>
     </view>
 
-    <empty-block v-if="!loading && notices.length === 0" text="暂无公告" icon="📢" />
-    <view v-if="loading" class="loading-text">加载中…</view>
+    <list-skeleton v-if="loading && notices.length === 0" :rows="3" />
+    <empty-block v-else-if="!loading && notices.length === 0" text="暂无公告" icon="📢" />
+    <view v-if="loading && notices.length > 0" class="loading-text">加载中…</view>
     <view v-else-if="notices.length > 0 && notices.length >= total" class="loading-text">没有更多了</view>
   </view>
 </template>

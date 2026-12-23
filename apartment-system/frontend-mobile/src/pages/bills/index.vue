@@ -73,8 +73,9 @@
       </view>
     </view>
 
-    <empty-block v-if="!loading && bills.length === 0" text="暂无账单，按时缴费更安心" icon="🧾" />
-    <view v-if="loading" class="loading-text">加载中…</view>
+    <list-skeleton v-if="loading && bills.length === 0" :rows="3" />
+    <empty-block v-else-if="!loading && bills.length === 0" text="暂无账单，按时缴费更安心" icon="🧾" />
+    <view v-if="loading && bills.length > 0" class="loading-text">加载中…</view>
     <view v-else-if="bills.length > 0 && bills.length >= total" class="loading-text">没有更多了</view>
   </view>
 </template>

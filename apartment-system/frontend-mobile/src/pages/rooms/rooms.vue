@@ -229,7 +229,13 @@
         <!-- 房源大图卡片 -->
         <view v-for="room in rooms" :key="room.id" class="room-card" @click="openRoom(room)">
           <view class="thumb-wrap">
-            <image class="thumb" :src="roomImage(room)" mode="aspectFill" />
+            <image
+              class="thumb"
+              :src="imageSrcOf(room)"
+              mode="aspectFill"
+              lazy-load
+              @error="onImageError(room)"
+            />
             <view
               class="thumb-badge"
               :class="`thumb-badge--${typeOf(roomStatusMap, room.useStatus)}`"
@@ -291,7 +297,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { onLoad, onPageScroll, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app'
 import { listBuildings, pageRooms } from '@/utils/api'
 import { roomStatusMap, labelOf, typeOf } from '@/utils/dict'
 import {
@@ -322,6 +328,12 @@ const pageSize = 10
 /** 本地筛选模式下一次拉取的最大条数，与后端 pageSize 上限一致 */
 const MAX_LOCAL_POOL = 100
 const loading = ref(false)
+/** 列表滚动位置：从详情返回时恢复，避免用户重新往下翻 */
+const listScrollTop = ref(0)
+/** 主图加载失败的房源 id，失败后回退到本地楼栋图 */
+const failedImages = ref([])
+/** 首屏先挂几张图，滚动后逐步放开，等价于 H5 下的懒加载 */
+const imageWindow = ref(4)
 
 /** 上次「更多」筛选条件的本地缓存键 */
 const MORE_FILTER_KEY = 'owner_rooms_more_filter'
@@ -445,6 +457,56 @@ onReachBottom(() => {
     loadMore()
   }
 })
+
+onPageScroll((event) => {
+  listScrollTop.value = event.scrollTop
+  // 每滚动约 500px 多放开 3 张图片，兼顾首屏速度与滚动流畅
+  const need = 4 + Math.ceil(event.scrollTop / 500) * 3
+  if (need > imageWindow.value) {
+    imageWindow.value = need
+  }
+})
+
+// 页面栈保留：从详情返回时恢复滚动位置，筛选条件与已加载分页本来就不会丢
+onShow(() => {
+  if (tab.value !== 'rooms' || listScrollTop.value <= 0) {
+    return
+  }
+  restoreScroll(listScrollTop.value)
+})
+
+/** H5 返回时路由可能重置滚动，多次重试确保落到原位置 */
+function restoreScroll(target) {
+  let tries = 0
+  const apply = () => {
+    tries += 1
+    uni.pageScrollTo({ scrollTop: target, duration: 0, fail: () => {} })
+    if (tries < 5) {
+      setTimeout(apply, 100)
+    }
+  }
+  setTimeout(apply, 40)
+}
+
+/** 首屏只挂前几张图，滚动后逐个放开，避免一次性拉取全部实景图 */
+function imageSrcOf(room) {
+  const index = rooms.value.findIndex((item) => item.id === room.id)
+  if (index > -1 && index >= imageWindow.value) {
+    return ''
+  }
+  return imageOf(room)
+}
+
+/** 主图加载失败时回退到楼栋实景图，避免出现空白卡片 */
+function imageOf(room) {
+  return failedImages.value.indexOf(room.id) > -1 ? BUILDING_IMAGE : roomImage(room)
+}
+
+function onImageError(room) {
+  if (failedImages.value.indexOf(room.id) < 0) {
+    failedImages.value.push(room.id)
+  }
+}
 
 function switchTab(next) {
   tab.value = next
@@ -1081,6 +1143,8 @@ function openRoom(room) {
   top: 0;
   width: 100%;
   height: 100%;
+  /* 图片未挂载或加载中时的浅色占位，避免闪白 */
+  background: #f0ebe4;
 }
 
 .thumb-badge {
