@@ -32,8 +32,8 @@
 --      "置顶"由最新 publish_at 的 2 条承担（业主端首页大卡取最新一条）。
 --   6. dialogue_record 无 answer_source 列：来源写在 source_refs，
 --      KNOWLEDGE=["knowledge:id"]、SYSTEM=["system:smalltalk"]、AI=["ai:模型名"]、未匹配=NULL。
---   7. payment_record.pay_method 受 CHECK 限制仅 MOCK/OFFLINE，
---      支付宝渠道订单的流水仍记 MOCK（渠道以 payment_order.channel 为准），备注保留支付宝交易号。
+--   7. payment_record.pay_method 允许 MOCK/OFFLINE/ALIPAY，
+--      脚本中支付宝渠道订单的流水统一记为 MOCK 仅为演示简化（渠道以 payment_order.channel 为准），备注保留支付宝交易号。
 -- ============================================================================
 
 USE apartment_management;

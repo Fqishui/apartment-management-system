@@ -124,7 +124,7 @@ CREATE TABLE IF NOT EXISTS payment_record (
     owner_id    BIGINT        NOT NULL COMMENT '业主账号编号',
     amount      DECIMAL(10, 2) NOT NULL COMMENT '缴费金额',
     record_no   VARCHAR(32)   NOT NULL COMMENT '缴费凭证编号',
-    pay_method  VARCHAR(16)   NOT NULL DEFAULT 'MOCK' COMMENT '缴费方式 MOCK/OFFLINE',
+    pay_method  VARCHAR(16)   NOT NULL DEFAULT 'MOCK' COMMENT '缴费方式 MOCK/OFFLINE/ALIPAY',
     paid_at     DATETIME      NOT NULL COMMENT '缴费时间',
     operator_id BIGINT        DEFAULT NULL COMMENT '经办人（线下收款时记录）',
     remark      VARCHAR(255)  DEFAULT NULL COMMENT '备注',
@@ -136,7 +136,7 @@ CREATE TABLE IF NOT EXISTS payment_record (
     CONSTRAINT fk_payment_record_order FOREIGN KEY (order_id) REFERENCES payment_order (id),
     CONSTRAINT fk_payment_record_bill FOREIGN KEY (bill_id) REFERENCES bill (id),
     CONSTRAINT fk_payment_record_owner FOREIGN KEY (owner_id) REFERENCES sys_account (id),
-    CONSTRAINT ck_payment_record_method CHECK (pay_method IN ('MOCK', 'OFFLINE'))
+    CONSTRAINT ck_payment_record_method CHECK (pay_method IN ('MOCK', 'OFFLINE', 'ALIPAY'))
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT ='缴费流水表 D26';
 
 -- ------------------------------------------------------------
