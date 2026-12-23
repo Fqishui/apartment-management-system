@@ -68,7 +68,6 @@
                   {{ auth.user && auth.user.username }}
                 </el-dropdown-item>
                 <el-dropdown-item command="profile">个人资料</el-dropdown-item>
-                <el-dropdown-item command="bills">我的账单</el-dropdown-item>
                 <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -121,18 +120,18 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
-// 顶部导航展示名：分组名面向业主做口语化改写，个人中心收进头像菜单
+// 顶部导航分组：房源中心已合并智能推荐，公告独立成一级，个人相关业务收进「我的」
 const GROUP_LABEL = {
-  工作台: '首页',
-  我的房屋: '找房',
-  业务办理: '我的申请',
-  缴费中心: '缴费',
+  首页: '首页',
+  房源中心: '房源中心',
   生活服务: '生活服务',
-  物业助手: '智能咨询'
+  智能咨询: '智能咨询',
+  公告: '公告',
+  我的: '我的'
 }
 
 // 导航顺序，未列出的分组不出现在顶部导航里
-const GROUP_ORDER = ['工作台', '我的房屋', '业务办理', '缴费中心', '生活服务', '物业助手']
+const GROUP_ORDER = ['首页', '房源中心', '生活服务', '智能咨询', '公告', '我的']
 
 // 从路由 meta 读取菜单项，保证菜单与路由始终同源
 const menuItems = computed(() => {
@@ -171,12 +170,14 @@ const navGroups = computed(() => {
 
   return GROUP_ORDER.filter(name => groups.has(name)).map(name => {
     const items = [...groups.get(name)].sort((a, b) => a.menuOrder - b.menuOrder)
-    const active = items.some(item => {
-      if (item.path === '/dashboard') {
-        return route.path === '/dashboard'
-      }
-      return route.path === item.path || route.path.startsWith(`${item.path}/`)
-    })
+    const active =
+      route.meta?.menuGroup === name ||
+      items.some(item => {
+        if (item.path === '/dashboard') {
+          return route.path === '/dashboard'
+        }
+        return route.path === item.path || route.path.startsWith(`${item.path}/`)
+      })
 
     return {
       name,

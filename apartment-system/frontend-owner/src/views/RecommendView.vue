@@ -1,6 +1,6 @@
 <template>
-  <div class="page rec-page">
-    <div class="page-head">
+  <div class="page rec-page" :class="{ embedded }">
+    <div v-if="!embedded" class="page-head">
       <div>
         <h2 class="page-title">智能推荐</h2>
         <p class="page-desc">
@@ -231,6 +231,11 @@
 <script setup>
 import { onMounted, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+
+// embedded：作为房源中心的一个视图嵌入时，去掉自身页头与页面留白
+defineProps({
+  embedded: { type: Boolean, default: false }
+})
 import { ElMessage } from 'element-plus'
 import { ArrowDown, MagicStick, Refresh } from '@element-plus/icons-vue'
 import RoomCard from '@/components/RoomCard.vue'
@@ -514,6 +519,10 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.rec-page.embedded {
+  padding: 0;
+}
+
 .rec-page {
   --warm: #e07c35;
   --warm-soft: #fdf3e9;

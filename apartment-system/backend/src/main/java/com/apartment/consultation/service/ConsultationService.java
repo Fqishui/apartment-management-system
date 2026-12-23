@@ -36,6 +36,18 @@ public class ConsultationService {
     private static final String NO_MATCH_ANSWER =
             "暂未找到相关说明，该问题已记录。管理人员补充说明后可再次咨询，也可以联系前台协助处理。";
 
+    /** 未配置模型密钥时的提示，避免把“未启用智能问答”说成“没有相关资料” */
+    private static final String AI_UNAVAILABLE_ANSWER =
+            "智能问答暂未启用（缺少模型密钥）。你可以先查看公告，或联系物业前台协助处理。";
+
+    private static final List<String> GREETINGS = List.of(
+            "你好", "您好", "hi", "hello", "嗨", "在吗", "在么", "有人吗",
+            "早上好", "上午好", "下午好", "晚上好");
+
+    private static final List<String> THANKS = List.of("谢谢", "多谢", "感谢", "谢谢你", "感谢你");
+
+    private static final List<String> BYE = List.of("再见", "拜拜", "bye");
+
     private final DialogueMapper dialogueMapper;
     private final KnowledgeMapper knowledgeMapper;
     private final GlmChatClient glmChatClient;
@@ -56,8 +68,12 @@ public class ConsultationService {
         DialogueSession session = resolveSession(ownerId, request.getSessionId(), question);
 
         Match match = match(question);
-        // 知识库未命中时才调用大模型，命中知识库时保持答复完全可控
-        String aiAnswer = match.knowledge == null ? askAi(session.getId(), question) : null;
+        // 寒暄类问题直接答复，不必查知识库，也不必调用大模型
+        String smallTalk = smallTalkAnswer(question);
+        // 知识库未命中且不是寒暄时才调用大模型，命中知识库时保持答复完全可控
+        String aiAnswer = match.knowledge == null && smallTalk == null
+                ? askAi(session.getId(), question)
+                : null;
         DialogueRecord record = new DialogueRecord();
         record.setSessionId(session.getId());
         record.setOwnerId(ownerId);
@@ -66,13 +82,18 @@ public class ConsultationService {
             record.setAnswerText(match.knowledge.getAnswerText());
             record.setSourceRefs("[\"knowledge:" + match.knowledge.getId() + "\"]");
             record.setProcessResult("ANSWERED");
+        } else if (smallTalk != null) {
+            record.setAnswerText(smallTalk);
+            record.setSourceRefs("[\"system:smalltalk\"]");
+            record.setProcessResult("ANSWERED");
         } else if (aiAnswer != null) {
             // 库表约束只允许 ANSWERED / NO_MATCH，AI 答复同样记为已答复，通过 source_refs 区分来源
             record.setAnswerText(aiAnswer);
             record.setSourceRefs("[\"ai:" + glmChatClient.getModel() + "\"]");
             record.setProcessResult("ANSWERED");
         } else {
-            record.setAnswerText(NO_MATCH_ANSWER);
+            // 未配置密钥与调用失败要区分开，否则业主会误以为知识库里确实没有答案
+            record.setAnswerText(glmChatClient.isAvailable() ? NO_MATCH_ANSWER : AI_UNAVAILABLE_ANSWER);
             record.setSourceRefs(null);
             record.setProcessResult("NO_MATCH");
         }
@@ -83,7 +104,9 @@ public class ConsultationService {
         vo.setSessionId(session.getId());
         vo.setRecordId(record.getId());
         vo.setMatched(match.knowledge != null);
-        vo.setAnswerSource(match.knowledge != null ? "KNOWLEDGE" : (aiAnswer != null ? "AI" : "NONE"));
+        vo.setAnswerSource(match.knowledge != null
+                ? "KNOWLEDGE"
+                : smallTalk != null ? "SYSTEM" : (aiAnswer != null ? "AI" : "NONE"));
         vo.setStandardQuestion(match.knowledge == null ? null : match.knowledge.getStandardQuestion());
         vo.setAnswerText(record.getAnswerText());
         vo.setSourceRefs(record.getSourceRefs());
@@ -262,6 +285,24 @@ public class ConsultationService {
             return new Match(null, best.score);
         }
         return best;
+    }
+
+    /** 寒暄与客套话：直接给固定答复，保证「你好」这类问题也有自然回应 */
+    private String smallTalkAnswer(String question) {
+        String key = normalize(question);
+        if (key.isEmpty() || key.length() > 12) {
+            return null;
+        }
+        if (GREETINGS.contains(key)) {
+            return "你好，我是公寓服务助手。入住、退房、门禁、公告、访客、车辆和缴费的问题都可以直接问我。";
+        }
+        if (THANKS.contains(key)) {
+            return "不客气，还有其他问题随时问我。";
+        }
+        if (BYE.contains(key)) {
+            return "再见，祝你生活愉快。";
+        }
+        return null;
     }
 
     private String normalize(String text) {

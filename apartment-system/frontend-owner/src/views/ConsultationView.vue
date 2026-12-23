@@ -178,13 +178,17 @@ function sourceMeta(source) {
   if (normalized.includes('AI')) {
     return { label: 'AI 生成 · 仅供参考', className: 'source-ai' }
   }
-  return { label: '暂未匹配标准答案', className: 'source-none' }
+  if (normalized.includes('SYSTEM')) {
+    return { label: '智能助手', className: 'source-knowledge' }
+  }
+  return { label: '智能问答未启用或暂未匹配', className: 'source-none' }
 }
 
 function sourceFromRefs(refs) {
   const value = Array.isArray(refs) ? refs.join(',') : String(refs || '')
   if (value.includes('ai:')) return 'AI'
   if (value.includes('knowledge:')) return 'KNOWLEDGE'
+  if (value.includes('system:')) return 'SYSTEM'
   return 'NONE'
 }
 

@@ -24,9 +24,9 @@ const routes = [
         name: 'dashboard',
         component: () => import('@/views/DashboardView.vue'),
         meta: {
-          title: '我的工作台',
+          title: '首页',
           icon: 'HomeFilled',
-          menuGroup: '工作台',
+          menuGroup: '首页',
           menuOrder: 1,
           showInMenu: true
         }
@@ -38,7 +38,7 @@ const routes = [
         meta: {
           title: '我的入住',
           icon: 'House',
-          menuGroup: '我的房屋',
+          menuGroup: '我的',
           menuOrder: 1,
           showInMenu: true
         }
@@ -50,8 +50,8 @@ const routes = [
         meta: {
           title: '我的申请',
           icon: 'Tickets',
-          menuGroup: '业务办理',
-          menuOrder: 1,
+          menuGroup: '我的',
+          menuOrder: 2,
           showInMenu: true
         }
       },
@@ -62,21 +62,22 @@ const routes = [
         meta: {
           title: '房源中心',
           icon: 'OfficeBuilding',
-          menuGroup: '我的房屋',
-          menuOrder: 2,
+          menuGroup: '房源中心',
+          menuOrder: 1,
           showInMenu: true
         }
       },
       {
+        // 智能推荐已并入房源中心，保留旧地址兼容，跳转到内嵌视图
         path: 'recommend',
         name: 'recommend',
-        component: () => import('@/views/RecommendView.vue'),
+        redirect: { path: '/rooms', query: { tab: 'recommend' } },
         meta: {
           title: '智能推荐',
           icon: 'MagicStick',
-          menuGroup: '我的房屋',
-          menuOrder: 3,
-          showInMenu: true
+          menuGroup: '房源中心',
+          menuOrder: 2,
+          showInMenu: false
         }
       },
       {
@@ -96,10 +97,10 @@ const routes = [
         name: 'notices',
         component: () => import('@/views/NoticeView.vue'),
         meta: {
-          title: '公告通知',
+          title: '公告',
           icon: 'BellFilled',
-          menuGroup: '生活服务',
-          menuOrder: 4,
+          menuGroup: '公告',
+          menuOrder: 1,
           showInMenu: true
         }
       },
@@ -134,8 +135,8 @@ const routes = [
         meta: {
           title: '缴费中心',
           icon: 'Money',
-          menuGroup: '缴费中心',
-          menuOrder: 1,
+          menuGroup: '我的',
+          menuOrder: 3,
           showInMenu: true
         }
       },
@@ -146,7 +147,7 @@ const routes = [
         meta: {
           title: '账单详情',
           icon: 'Money',
-          menuGroup: '缴费中心',
+          menuGroup: '我的',
           menuOrder: 0,
           showInMenu: false
         }
@@ -158,8 +159,8 @@ const routes = [
         meta: {
           title: '缴费记录',
           icon: 'Tickets',
-          menuGroup: '缴费中心',
-          menuOrder: 2,
+          menuGroup: '我的',
+          menuOrder: 4,
           showInMenu: true
         }
       },
@@ -170,7 +171,7 @@ const routes = [
         meta: {
           title: '智能咨询',
           icon: 'ChatDotRound',
-          menuGroup: '物业助手',
+          menuGroup: '智能咨询',
           menuOrder: 1,
           showInMenu: true
         }
@@ -182,8 +183,8 @@ const routes = [
         meta: {
           title: '个人资料',
           icon: 'Setting',
-          menuGroup: '个人中心',
-          menuOrder: 1,
+          menuGroup: '我的',
+          menuOrder: 5,
           showInMenu: true
         }
       }

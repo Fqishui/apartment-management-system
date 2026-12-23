@@ -24,6 +24,32 @@
       </el-button>
     </section>
 
+    <!-- 房源中心内嵌两个视图：在租房源与智能推荐，不再作为两个独立菜单 -->
+    <div class="center-tabs" role="tablist" aria-label="房源中心视图">
+      <button
+        type="button"
+        role="tab"
+        class="center-tab"
+        :class="{ active: tab === 'rooms' }"
+        :aria-selected="tab === 'rooms'"
+        @click="switchTab('rooms')"
+      >
+        在租房源
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="center-tab"
+        :class="{ active: tab === 'recommend' }"
+        :aria-selected="tab === 'recommend'"
+        @click="switchTab('recommend')"
+      >
+        智能推荐
+      </button>
+    </div>
+
+    <div v-show="tab === 'rooms'" class="center-body">
+
     <el-alert
       v-if="auth.auditStatus !== 'APPROVED'"
       class="audit-alert"
@@ -142,6 +168,9 @@
         />
       </div>
     </section>
+    </div>
+
+    <RecommendView v-if="tab === 'recommend'" embedded />
 
     <el-drawer v-model="detailVisible" title="房源详情" size="440px">
       <div v-if="currentRoom && detail" class="detail">
@@ -264,12 +293,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onBeforeUnmount, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { House, Refresh, Search } from '@element-plus/icons-vue'
 import RoomCard from '@/components/RoomCard.vue'
 import RoomSkeleton from '@/components/RoomSkeleton.vue'
+import RecommendView from '@/views/RecommendView.vue'
 import {
   listBuildings,
   pageRooms,
@@ -282,7 +312,29 @@ import { newRequestKey } from '@/utils/download'
 import { describeRoom, formatAmount } from '@/utils/roomDisplay'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
+
+// 视图切换：在租房源 / 智能推荐，状态同步到地址栏便于分享与返回
+const tab = ref(route.query.tab === 'recommend' ? 'recommend' : 'rooms')
+
+function switchTab(next) {
+  tab.value = next
+  router.replace({
+    path: '/rooms',
+    query: next === 'recommend' ? { tab: 'recommend' } : {}
+  })
+}
+
+watch(
+  () => route.query.tab,
+  value => {
+    const next = value === 'recommend' ? 'recommend' : 'rooms'
+    if (next !== tab.value) {
+      tab.value = next
+    }
+  }
+)
 
 const buildings = ref([])
 const list = ref([])
@@ -485,6 +537,46 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 房源中心内的视图切换：胶囊式页签 */
+.center-tabs {
+  display: inline-flex;
+  gap: 6px;
+  margin: 18px 0 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid rgba(224, 124, 53, 0.16);
+  box-shadow: 0 6px 18px rgba(63, 45, 28, 0.06);
+}
+
+.center-tab {
+  height: 34px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #6f7b8c;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.center-tab:hover {
+  color: #c1662a;
+}
+
+.center-tab.active {
+  background: linear-gradient(135deg, #e78f4a, #d4702c);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 6px 14px rgba(212, 112, 44, 0.28);
+}
+
+.center-body {
+  min-width: 0;
+}
+
 .room-page {
   --warm: #e07c35;
   --warm-soft: #fdf3e9;
