@@ -194,9 +194,18 @@
         </div>
       </div>
 
+      <!-- 收款码支付：展示固定收款码，付款后点「我已完成支付」由系统核销 -->
+      <div v-if="payChannel === 'MOCK' && currentBill" class="qr-block">
+        <img class="qr-img" src="/images/pay/alipay-qr.jpg" alt="支付宝收款码" />
+        <div class="qr-tip">请使用支付宝扫码支付 {{ formatAmount(currentBill.amount) }}</div>
+        <div class="qr-sub">付款完成后点击下方「我已完成支付」，系统将核销本笔账单并生成凭证</div>
+      </div>
+
       <template #footer>
         <el-button @click="payVisible = false">取消</el-button>
-        <el-button type="primary" :loading="paying" @click="submitPay">确认支付</el-button>
+        <el-button type="primary" :loading="paying" @click="submitPay">
+          {{ payChannel === 'MOCK' ? '我已完成支付' : '确认支付' }}
+        </el-button>
       </template>
     </el-dialog>
 
@@ -360,17 +369,17 @@ const paidResult = ref(null)
 // 支付渠道：初始化时拉取一次，失败时按模拟支付展示文案
 const payChannel = ref('MOCK')
 const payDialogTitle = computed(() =>
-  payChannel.value === 'ALIPAY' ? '前往支付宝支付' : '确认缴费'
+  payChannel.value === 'ALIPAY' ? '前往支付宝支付' : '扫码支付'
 )
 const payAlertTitle = computed(() =>
   payChannel.value === 'ALIPAY'
     ? '将跳转支付宝收银台完成支付（沙箱环境不会产生真实扣款）'
-    : '模拟支付，不会发起真实扣款'
+    : '请使用支付宝扫描下方收款码完成付款'
 )
 const payAlertDesc = computed(() =>
   payChannel.value === 'ALIPAY'
     ? '确认后将打开支付宝收银台，请在收银台完成支付后返回本页查看结果。'
-    : '本次为演示环境的模拟支付，确认后仅更新账单状态并生成缴费凭证。'
+    : '扫码付款后点击「我已完成支付」，系统按模拟渠道核销（演示环境，不校验真实到账）。'
 )
 
 const refundVisible = ref(false)
@@ -677,6 +686,38 @@ async function checkPendingOrder() {
   border: 1px solid #e6ecf7;
   border-radius: 10px;
   background: #f7f9fd;
+}
+
+/* 收款码支付区块 */
+.qr-block {
+  margin-top: 14px;
+  padding: 16px;
+  text-align: center;
+  border: 1px dashed #e2d5c6;
+  border-radius: 12px;
+  background: #fdf9f4;
+}
+
+.qr-img {
+  width: 188px;
+  height: 188px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.qr-tip {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #8a5a2b;
+}
+
+.qr-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #a2917f;
+  line-height: 1.6;
 }
 
 .summary-row {

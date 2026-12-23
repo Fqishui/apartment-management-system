@@ -84,6 +84,14 @@
       </view>
     </view>
 
+    <!-- 收款码支付：演示环境展示固定收款码，确认后模拟核销 -->
+    <view v-if="bill.billStatus === 'PENDING' && !isAlipay" class="card qr-card">
+      <view class="card-title">扫码支付</view>
+      <image class="qr-img" src="/static/pay/alipay-qr.jpg" mode="aspectFit" />
+      <text class="qr-tip">请使用支付宝扫码支付 {{ formatAmount(bill.amount) }}</text>
+      <text class="qr-sub">付款完成后点击下方「我已完成支付」，系统将核销本笔账单并生成凭证</text>
+    </view>
+
     <!-- 操作 -->
     <button
       v-if="bill.billStatus === 'PENDING'"
@@ -91,7 +99,7 @@
       :disabled="paying"
       @click="payNow"
     >
-      {{ paying ? '处理中…' : '立即缴费' }}
+      {{ paying ? '处理中…' : isAlipay ? '立即缴费' : '我已完成支付' }}
     </button>
     <button class="btn btn-plain pay-btn" @click="goRecords">查看缴费记录</button>
     <text class="pay-tip">{{ payTip }}</text>
@@ -294,6 +302,36 @@ function goRecords() {
 
 .pay-btn {
   margin-top: 20rpx;
+}
+
+/* 收款码支付区块 */
+.qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.qr-img {
+  width: 360rpx;
+  height: 360rpx;
+  margin-top: 16rpx;
+  border-radius: 16rpx;
+  background: #ffffff;
+}
+
+.qr-tip {
+  margin-top: 18rpx;
+  font-size: 27rpx;
+  font-weight: 600;
+  color: #8a5a2b;
+}
+
+.qr-sub {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  line-height: 1.6;
+  text-align: center;
+  color: #a2917f;
 }
 
 .pay-tip {
