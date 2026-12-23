@@ -173,7 +173,7 @@ async function handleSubmit() {
       content: '入住申请已提交，等待物业审批，可在「申请」中查看进度。',
       showCancel: false,
       success: () => {
-        uni.switchTab({ url: '/pages/applications/applications' })
+        uni.navigateTo({ url: '/pages/applications/applications' })
       }
     })
   } catch (e) {

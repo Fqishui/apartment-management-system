@@ -136,30 +136,40 @@
     "backgroundColor": "#f5f6fa"
   },
   "tabBar": {
-    "color": "#8a90a2",
-    "selectedColor": "#2b6df6",
+    "color": "#8C8377",
+    "selectedColor": "#D9782F",
     "backgroundColor": "#ffffff",
     "borderStyle": "white",
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "首页"
+        "text": "首页",
+        "iconPath": "static/tabbar/home.png",
+        "selectedIconPath": "static/tabbar/home-active.png"
       },
       {
-        "pagePath": "pages/applications/applications",
-        "text": "申请"
+        "pagePath": "pages/rooms/rooms",
+        "text": "找房",
+        "iconPath": "static/tabbar/room.png",
+        "selectedIconPath": "static/tabbar/room-active.png"
       },
       {
         "pagePath": "pages/bills/index",
-        "text": "缴费"
+        "text": "缴费",
+        "iconPath": "static/tabbar/bill.png",
+        "selectedIconPath": "static/tabbar/bill-active.png"
       },
       {
         "pagePath": "pages/notices/notices",
-        "text": "公告"
+        "text": "公告",
+        "iconPath": "static/tabbar/notice.png",
+        "selectedIconPath": "static/tabbar/notice-active.png"
       },
       {
         "pagePath": "pages/profile/profile",
-        "text": "我的"
+        "text": "我的",
+        "iconPath": "static/tabbar/user.png",
+        "selectedIconPath": "static/tabbar/user-active.png"
       }
     ]
   },

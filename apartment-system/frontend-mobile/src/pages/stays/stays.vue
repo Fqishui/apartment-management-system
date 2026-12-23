@@ -141,7 +141,7 @@ async function handleDownload(stay) {
 }
 
 function goCheckout() {
-  uni.switchTab({ url: '/pages/applications/applications' })
+  uni.navigateTo({ url: '/pages/applications/applications' })
 }
 
 function goAccess() {
