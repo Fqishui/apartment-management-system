@@ -24,7 +24,7 @@
         </ul>
       </div>
 
-      <div class="brand-foot">毕业设计演示系统 · 电脑端管理后台</div>
+      <div class="brand-foot">系统管理端</div>
     </section>
 
     <section class="form-side">

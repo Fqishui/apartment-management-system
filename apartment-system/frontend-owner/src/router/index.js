@@ -211,10 +211,9 @@ router.beforeEach((to) => {
   return true
 })
 
-// 浏览器标签页标题跟随当前页面，便于多端同时演示时区分
-router.afterEach((to) => {
-  const title = to.meta.title ? `${to.meta.title} · 业主服务` : '业主服务'
-  document.title = title
+// 浏览器标签页标题统一为系统名称，与其它端保持一致
+router.afterEach(() => {
+  document.title = '住宅公寓管理系统'
 })
 
 export default router

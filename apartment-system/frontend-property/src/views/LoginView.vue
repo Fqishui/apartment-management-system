@@ -6,7 +6,7 @@
 
       <div class="brand-head">
         <div class="mark">寓</div>
-        <span>住宅公寓管理系统 · 物业服务端</span>
+        <span>住宅公寓管理系统</span>
       </div>
 
       <div class="brand-body">
@@ -24,7 +24,7 @@
         </ul>
       </div>
 
-      <div class="brand-foot">毕业设计演示系统 · 电脑端物业服务端</div>
+      <div class="brand-foot">物业服务端</div>
     </section>
 
     <section class="form-side">

@@ -24,7 +24,7 @@
         </ul>
       </div>
 
-      <div class="brand-foot">毕业设计演示系统 · 业主 PC 端</div>
+      <div class="brand-foot">业主电脑端</div>
     </section>
 
     <section class="form-side">
