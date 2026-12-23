@@ -115,8 +115,13 @@
           </view>
         </view>
 
-        <empty-block v-if="!loading && rooms.length === 0" text="没有符合条件的房源" icon="🏠" />
-        <view v-if="loading" class="loading-text">加载中…</view>
+        <!-- 首屏加载：骨架屏占位，避免白屏与布局跳动 -->
+        <view v-if="loading && rooms.length === 0" class="skeleton-list">
+          <room-skeleton v-for="n in 3" :key="n" />
+        </view>
+
+        <empty-block v-else-if="!loading && rooms.length === 0" text="没有符合条件的房源" icon="🏠" />
+        <view v-if="loading && rooms.length > 0" class="loading-text">加载中…</view>
         <view v-else-if="rooms.length > 0 && rooms.length >= total" class="loading-text">
           没有更多了
         </view>
@@ -441,6 +446,10 @@ function openRoom(room) {
   font-size: 24rpx;
   color: #8d8175;
   margin: 0 4rpx 16rpx;
+}
+
+.skeleton-list {
+  padding-bottom: 8rpx;
 }
 
 .room-card {

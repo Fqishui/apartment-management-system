@@ -92,8 +92,15 @@
           </text>
         </view>
 
-        <view class="reasons">
-          <text v-for="reason in item.reasons" :key="reason" class="reason">· {{ reason }}</text>
+        <view v-if="reasonsOf(item).length" class="reasons">
+          <text v-for="reason in visibleReasons(item)" :key="reason" class="reason">· {{ reason }}</text>
+          <text
+            v-if="reasonsOf(item).length > 1"
+            class="reason-toggle"
+            @click.stop="toggleReasons(item.roomId)"
+          >
+            {{ isExpanded(item.roomId) ? '收起理由' : `展开全部 ${reasonsOf(item).length} 条理由` }}
+          </text>
         </view>
 
         <view class="rec-foot">
@@ -131,6 +138,8 @@ const searched = ref(false)
 const recommendations = ref([])
 const candidateCount = ref(0)
 const total = ref(0)
+/** 已展开全部匹配理由的房源 id */
+const expandedReasons = ref([])
 
 // 组件可能被页面内嵌，使用 onMounted 而非页面级的 onLoad
 onMounted(async () => {
@@ -219,6 +228,7 @@ async function handleRecommend() {
     candidateCount.value = data.candidateCount || 0
     total.value = data.total || 0
     searched.value = true
+    expandedReasons.value = []
     setTimeout(() => {
       uni.pageScrollTo({ selector: '#results', duration: 300, fail: () => {} })
     }, 60)
@@ -228,6 +238,29 @@ async function handleRecommend() {
   } finally {
     loading.value = false
   }
+}
+
+/** 匹配理由：默认只显示第一条，可展开查看全部 */
+function reasonsOf(item) {
+  return Array.isArray(item.reasons) ? item.reasons : []
+}
+
+function isExpanded(roomId) {
+  return expandedReasons.value.indexOf(roomId) > -1
+}
+
+function visibleReasons(item) {
+  const list = reasonsOf(item)
+  return isExpanded(item.roomId) ? list : list.slice(0, 1)
+}
+
+function toggleReasons(roomId) {
+  const index = expandedReasons.value.indexOf(roomId)
+  if (index > -1) {
+    expandedReasons.value.splice(index, 1)
+    return
+  }
+  expandedReasons.value.push(roomId)
 }
 
 function handleReset() {
@@ -240,6 +273,7 @@ function handleReset() {
   candidateCount.value = 0
   total.value = 0
   searched.value = false
+  expandedReasons.value = []
 }
 
 function dimsOf(item) {
@@ -518,6 +552,13 @@ function openDetail(item) {
   font-size: 22rpx;
   color: #8d8175;
   line-height: 1.8;
+}
+
+.reason-toggle {
+  display: inline-block;
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: #d9782f;
 }
 
 .rec-foot {
