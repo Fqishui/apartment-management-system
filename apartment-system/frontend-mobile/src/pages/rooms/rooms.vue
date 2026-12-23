@@ -10,8 +10,8 @@
       </view>
     </view>
 
-    <!-- 页签：在租房源 / 智能推荐，与 PC 端房源中心一致 -->
-    <view class="tab-wrap">
+    <!-- 页签 + 筛选区整体吸顶：滚动时始终可切换视图与筛选条件 -->
+    <view class="sticky-head">
       <view class="tabs">
         <view
           class="tab"
@@ -28,11 +28,9 @@
           智能推荐
         </view>
       </view>
-    </view>
 
-    <!-- 页签一：在租房源 -->
-    <view v-show="tab === 'rooms'">
-      <view class="filter-card">
+      <!-- 筛选条件：仅「在租房源」页签需要，随页签一起吸顶 -->
+      <view v-show="tab === 'rooms'" class="filter-card">
         <view class="search-row">
           <text class="search-icon">🔍</text>
           <input
@@ -73,7 +71,10 @@
           </view>
         </view>
       </view>
+    </view>
 
+    <!-- 页签一：在租房源 -->
+    <view v-show="tab === 'rooms'">
       <view class="list-wrap">
         <text class="list-count">共 {{ total }} 间房源</text>
 
@@ -327,14 +328,16 @@ function openRoom(room) {
   font-size: 23rpx;
 }
 
-/* ---------- 页签 ---------- */
-.tab-wrap {
+/* ---------- 页签 + 筛选（整体吸顶） ---------- */
+.sticky-head {
   position: sticky;
   /* 吸附在 H5 原生导航栏下方，避免被固定头部遮挡 */
   top: var(--window-top, 0px);
   z-index: 20;
-  padding: 20rpx 24rpx 0;
+  padding: 20rpx 24rpx 16rpx;
   background: #f7f4ef;
+  /* 吸顶后与滚动内容之间保留层次，避免文字直接贴在一起 */
+  box-shadow: 0 14rpx 20rpx -16rpx rgba(84, 58, 34, 0.45);
 }
 
 .tabs {
@@ -364,7 +367,7 @@ function openRoom(room) {
 
 /* ---------- 筛选区 ---------- */
 .filter-card {
-  margin: 20rpx 24rpx 0;
+  margin-top: 16rpx;
   background: #ffffff;
   border-radius: 24rpx;
   padding: 20rpx 0 12rpx;
