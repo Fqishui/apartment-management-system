@@ -274,12 +274,11 @@ import {
   billDetail,
   payBill,
   confirmPayment,
-  paymentOrderStatus,
   paymentChannel,
   pageRefunds,
   requestBillRefund
 } from '@/api'
-import { openAlipayCashier, pollOrderPaid } from '@/utils/alipay'
+import { openAlipayCashier, rememberPendingOrder } from '@/utils/alipay'
 import { labelOf, tagTypeOf } from '@/utils/dict'
 import { formatDate, formatDateTime } from '@/utils/format'
 
@@ -432,22 +431,15 @@ async function submitPay() {
       terminal: 'PC'
     })
 
-    // 后端返回收银台表单时走支付宝跳转，否则维持原有模拟支付流程
+    // 后端返回收银台表单时整页跳转支付宝，支付完成后由 return_url 回到账单页
     if (order.payForm) {
+      rememberPendingOrder(order.orderNo)
       if (!openAlipayCashier(order.payForm)) {
-        ElMessage.warning('浏览器拦截了新窗口，请允许弹出窗口后重试')
+        ElMessage.warning('无法打开支付宝收银台，请稍后重试')
         return
       }
       payVisible.value = false
-      ElMessage.info('已打开支付宝收银台，支付完成后本页会自动刷新')
-      pollOrderPaid(order.orderNo, paymentOrderStatus).then(async (paid) => {
-        if (paid) {
-          ElMessage.success('支付成功')
-          await loadBill()
-        } else {
-          ElMessage.warning('支付结果确认中，请稍后刷新页面查看')
-        }
-      })
+      ElMessage.info('正在跳转支付宝收银台')
       return
     }
 

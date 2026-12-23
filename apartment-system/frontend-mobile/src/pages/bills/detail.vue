@@ -115,10 +115,9 @@ import {
   billDetail,
   payBill,
   confirmPayment,
-  paymentOrderStatus,
   paymentChannel
 } from '@/utils/api'
-import { openAlipayCashier, pollOrderPaid } from '@/utils/alipay'
+import { openAlipayCashier } from '@/utils/alipay'
 import { labelOf, typeOf } from '@/utils/dict'
 import { formatDateTime, formatDate, makeRequestKey } from '@/utils/format'
 import { billStatusMap, formatAmount } from './dict'
@@ -206,18 +205,10 @@ async function doPay() {
   }
   if (order && order.payForm) {
     if (!openAlipayCashier(order.payForm)) {
-      uni.showToast({ title: '浏览器拦截了新窗口，请允许弹出窗口后重试', icon: 'none' })
+      uni.showToast({ title: '无法打开支付宝收银台，请稍后重试', icon: 'none' })
       return
     }
-    uni.showToast({ title: '已打开支付宝收银台，支付完成后本页会自动刷新', icon: 'none' })
-    pollOrderPaid(order.orderNo, paymentOrderStatus).then(async (paid) => {
-      if (paid) {
-        uni.showToast({ title: '支付成功', icon: 'success' })
-        await loadDetail()
-      } else {
-        uni.showToast({ title: '支付结果确认中，请稍后刷新页面查看', icon: 'none' })
-      }
-    })
+    uni.showToast({ title: '正在跳转支付宝收银台', icon: 'none' })
     return
   }
   if (!result) {
