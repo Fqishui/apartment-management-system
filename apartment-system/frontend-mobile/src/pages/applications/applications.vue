@@ -73,6 +73,13 @@
     </view>
 
     <list-skeleton v-if="loading && applications.length === 0" :rows="3" />
+    <empty-block
+      v-else-if="!loading && loadError"
+      text="申请记录加载失败，检查网络后重试"
+      icon="⚠️"
+    >
+      <view class="retry-btn" @click="reload">重新加载</view>
+    </empty-block>
     <empty-block v-else-if="!loading && applications.length === 0" text="暂无申请记录" icon="📄" />
     <view v-if="loading && applications.length > 0" class="loading-text">加载中…</view>
     <view v-else-if="applications.length > 0 && applications.length >= total" class="loading-text">
@@ -137,6 +144,8 @@ const total = ref(0)
 const pageNum = ref(1)
 const pageSize = 10
 const loading = ref(false)
+/** 首屏请求失败标记：展示重试态而不是空列表 */
+const loadError = ref(false)
 const statusFilter = ref('')
 const typeFilter = ref('')
 
@@ -210,11 +219,13 @@ async function loadApplications() {
       pageNum: pageNum.value,
       pageSize
     })
+    loadError.value = false
     total.value = page.total || 0
     applications.value =
       pageNum.value === 1 ? page.list || [] : applications.value.concat(page.list || [])
   } catch (e) {
-    // 请求层已提示
+    // 首屏失败时展示重试态，请求层已有 toast 提示
+    loadError.value = applications.value.length === 0
   } finally {
     loading.value = false
   }

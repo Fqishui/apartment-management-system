@@ -275,10 +275,22 @@
           <room-skeleton v-for="n in 3" :key="n" />
         </view>
 
+        <empty-block
+          v-else-if="!loading && loadError"
+          text="房源加载失败，检查网络后重试"
+          icon="⚠️"
+        >
+          <view class="retry-btn" @click="reload">重新加载</view>
+        </empty-block>
+
         <empty-block v-else-if="!loading && rooms.length === 0" text="没有符合条件的房源" icon="🏠" />
 
         <!-- 空结果时给出快捷出口，避免用户卡在组合条件里 -->
-        <view v-if="!loading && rooms.length === 0 && hasFilter" class="empty-clear" @click="clearAllFilters">
+        <view
+          v-if="!loading && !loadError && rooms.length === 0 && hasFilter"
+          class="empty-clear"
+          @click="clearAllFilters"
+        >
           清除全部筛选，看看全部房源
         </view>
         <view v-if="loading && rooms.length > 0" class="loading-text">加载中…</view>
@@ -329,6 +341,8 @@ const pageSize = 10
 /** 本地筛选模式下一次拉取的最大条数，与后端 pageSize 上限一致 */
 const MAX_LOCAL_POOL = 100
 const loading = ref(false)
+/** 首屏请求失败标记，用于展示重试态而不是空结果 */
+const loadError = ref(false)
 /** 列表滚动位置：从详情返回时恢复，避免用户重新往下翻 */
 const listScrollTop = ref(0)
 /** 主图加载失败的房源 id，失败后回退到本地楼栋图 */
@@ -351,13 +365,45 @@ const moreDraft = ref(emptyMoreFilter())
 /** 本地筛选模式下的全量候选房源（价格/面积/户型/朝向为前端展示口径） */
 const localPool = ref([])
 
-// 价格区间贴合演示数据的租金分布（2000 / 2400 / 2800 / 3200 元）
-const priceOptions = [
-  { label: '不限', value: '' },
-  { label: '2500 以下', value: 'lt2500', min: 0, max: 2500 },
-  { label: '2500-3000', value: '2500-3000', min: 2500, max: 3000 },
-  { label: '3000 以上', value: 'gte3000', min: 3000, max: Infinity }
-]
+// 价格档位由当前可租房源的租金分布动态推导，换数据后档位自动跟着变
+const priceRange = ref({ min: 0, max: 0 })
+
+/** 解析价格条件区间：值形如 lt2400 / 2400-2800 / gte2800 */
+function priceBucketOf(value) {
+  if (!value) {
+    return null
+  }
+  let matched = /^lt(\d+)$/.exec(value)
+  if (matched) {
+    return { min: 0, max: Number(matched[1]) }
+  }
+  matched = /^gte(\d+)$/.exec(value)
+  if (matched) {
+    return { min: Number(matched[1]), max: Infinity }
+  }
+  matched = /^(\d+)-(\d+)$/.exec(value)
+  if (matched) {
+    return { min: Number(matched[1]), max: Number(matched[2]) }
+  }
+  return null
+}
+
+const priceOptions = computed(() => {
+  const { min, max } = priceRange.value
+  const base = [{ label: '不限', value: '' }]
+  if (!max || max <= min) {
+    return base
+  }
+  const step = Math.max(100, Math.round((max - min) / 3 / 100) * 100)
+  const low = Math.floor(min / 100) * 100 + step
+  const high = low + step
+  return [
+    ...base,
+    { label: `${low} 元以下`, value: `lt${low}` },
+    { label: `${low}-${high} 元`, value: `${low}-${high}` },
+    { label: `${high} 元以上`, value: `gte${high}` }
+  ]
+})
 
 // 面积区间贴合演示数据的面积分布（58 / 73 / 88 ㎡）
 const areaOptions = [
@@ -400,7 +446,7 @@ function restoreMoreFilter() {
   }
 
   const restored = emptyMoreFilter()
-  if (priceOptions.some((item) => item.value === cached.price)) {
+  if (priceBucketOf(cached.price)) {
     restored.price = cached.price
   }
   if (areaOptions.some((item) => item.value === cached.area)) {
@@ -592,7 +638,7 @@ const activeChips = computed(() => {
 
   const more = moreFilter.value
   if (more.price) {
-    chips.push({ key: 'price', label: `价格 ${labelOfOption(priceOptions, more.price)}` })
+    chips.push({ key: 'price', label: `价格 ${labelOfOption(priceOptions.value, more.price)}` })
   }
   if (more.area) {
     chips.push({ key: 'area', label: `面积 ${labelOfOption(areaOptions, more.area)}` })
@@ -631,6 +677,7 @@ function togglePanel(name) {
   if (name === 'more') {
     // 每次展开都用已生效条件重置草稿，取消不会污染已选条件
     moreDraft.value = { ...moreFilter.value }
+    ensurePriceRange()
   }
   openPanel.value = name
 }
@@ -681,7 +728,7 @@ function matchMore(room) {
   const { price, area, layout, orientation } = moreFilter.value
 
   if (price) {
-    const bucket = priceOptions.find((item) => item.value === price)
+    const bucket = priceBucketOf(price)
     if (bucket) {
       const rent = roomRent(room)
       if (rent < bucket.min || rent >= bucket.max) {
@@ -759,6 +806,22 @@ function currentBuildingId() {
   return buildings.value[index - 1]?.id
 }
 
+/** 首次打开更多筛选时按真实租金分布生成价格档位 */
+async function ensurePriceRange() {
+  if (priceRange.value.max > 0) {
+    return
+  }
+  try {
+    const page = await pageRooms({ ...serverParams(), pageNum: 1, pageSize: MAX_LOCAL_POOL })
+    const rents = (page.list || []).map((room) => roomRent(room)).filter((value) => value > 0)
+    if (rents.length > 0) {
+      priceRange.value = { min: Math.min(...rents), max: Math.max(...rents) }
+    }
+  } catch (e) {
+    // 取不到时价格档位只保留「不限」
+  }
+}
+
 /** 服务端支持的查询条件：楼宇、状态、关键字 */
 function serverParams() {
   return {
@@ -785,6 +848,7 @@ async function loadRooms() {
     if (moreActive.value) {
       // 价格/户型/朝向不在后端查询条件里：先取满足服务端条件的房源，再本地过滤与分页
       const page = await pageRooms({ ...serverParams(), pageNum: 1, pageSize: MAX_LOCAL_POOL })
+      loadError.value = false
       localPool.value = sortRooms((page.list || []).filter(matchMore))
       total.value = localPool.value.length
       rooms.value = localPool.value.slice(0, pageSize)
@@ -792,10 +856,12 @@ async function loadRooms() {
       return
     }
     const page = await pageRooms({ ...serverParams(), pageNum: pageNum.value, pageSize })
+    loadError.value = false
     total.value = page.total || 0
     rooms.value = pageNum.value === 1 ? page.list || [] : rooms.value.concat(page.list || [])
   } catch (e) {
-    // 请求层已提示
+    // 首屏失败时展示重试态，请求层已有 toast 提示
+    loadError.value = pageNum.value === 1 && rooms.value.length === 0
   } finally {
     loading.value = false
   }

@@ -186,4 +186,15 @@ button::after {
   background: #f3ede6;
   color: #6e6255;
 }
+
+/* 列表加载失败时的重试按钮，配合 empty-block 的默认插槽使用 */
+.retry-btn {
+  margin-top: 24rpx;
+  padding: 14rpx 36rpx;
+  border-radius: 999rpx;
+  background: #fdf1e6;
+  color: #c96a22;
+  font-size: 25rpx;
+  font-weight: 600;
+}
 </style>

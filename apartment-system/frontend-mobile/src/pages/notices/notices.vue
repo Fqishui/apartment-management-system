@@ -57,6 +57,13 @@
     </view>
 
     <list-skeleton v-if="loading && notices.length === 0" :rows="3" />
+    <empty-block
+      v-else-if="!loading && loadError"
+      text="公告加载失败，检查网络后重试"
+      icon="⚠️"
+    >
+      <view class="retry-btn" @click="reload">重新加载</view>
+    </empty-block>
     <empty-block v-else-if="!loading && notices.length === 0" text="暂无公告" icon="📢" />
     <view v-if="loading && notices.length > 0" class="loading-text">加载中…</view>
     <view v-else-if="notices.length > 0 && notices.length >= total" class="loading-text">没有更多了</view>
@@ -74,6 +81,8 @@ const total = ref(0)
 const pageNum = ref(1)
 const pageSize = 10
 const loading = ref(false)
+/** 首屏请求失败标记：展示重试态而不是空列表 */
+const loadError = ref(false)
 
 const unreadCount = computed(() => notices.value.filter(item => item.readFlag === 0).length)
 const featured = computed(() => notices.value[0] || null)
@@ -124,10 +133,12 @@ async function loadNotices() {
   loading.value = true
   try {
     const page = await pageNotices({ pageNum: pageNum.value, pageSize })
+    loadError.value = false
     total.value = page.total || 0
     notices.value = pageNum.value === 1 ? page.list || [] : notices.value.concat(page.list || [])
   } catch (e) {
-    // 请求层已提示
+    // 首屏失败时展示重试态，请求层已有 toast 提示
+    loadError.value = notices.value.length === 0
   } finally {
     loading.value = false
   }
