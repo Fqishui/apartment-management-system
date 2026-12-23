@@ -78,6 +78,22 @@
         </view>
       </view>
 
+      <!-- 已选条件：可单独移除，避免用户忘记自己加了什么条件 -->
+      <scroll-view v-if="activeChips.length" scroll-x class="chip-scroll">
+        <view class="chip-line">
+          <view
+            v-for="chip in activeChips"
+            :key="chip.key"
+            class="chip-item"
+            @click="removeChip(chip.key)"
+          >
+            <text class="chip-text">{{ chip.label }}</text>
+            <text class="chip-close">✕</text>
+          </view>
+          <view v-if="activeChips.length > 1" class="chip-clear" @click="clearAllFilters">清空</view>
+        </view>
+      </scroll-view>
+
       <!-- 下拉面板：浮在列表中，不挤压内容 -->
       <view v-if="openPanel === 'building'" class="dropdown">
         <view class="option-grid">
@@ -401,6 +417,59 @@ const moreActive = computed(() => moreCount.value > 0)
 const hasFilter = computed(
   () => moreActive.value || keyword.value !== '' || statusFilter.value !== '' || buildingIndex.value > 0
 )
+
+/** 按选项表取展示文案，找不到时回退为空 */
+function labelOfOption(options, value) {
+  const hit = options.find((item) => item.value === value)
+  return hit ? hit.label : ''
+}
+
+/** 已选条件胶囊：在筛选条下方逐项展示并支持单独移除 */
+const activeChips = computed(() => {
+  const chips = []
+
+  if (buildingIndex.value > 0) {
+    chips.push({ key: 'building', label: buildingNames.value[buildingIndex.value] })
+  }
+  if (statusFilter.value) {
+    chips.push({ key: 'status', label: labelOfOption(statusFilters, statusFilter.value) })
+  }
+  if (keyword.value) {
+    chips.push({ key: 'keyword', label: `房间号 ${keyword.value}` })
+  }
+
+  const more = moreFilter.value
+  if (more.price) {
+    chips.push({ key: 'price', label: `价格 ${labelOfOption(priceOptions, more.price)}` })
+  }
+  if (more.area) {
+    chips.push({ key: 'area', label: `面积 ${labelOfOption(areaOptions, more.area)}` })
+  }
+  if (more.layout) {
+    chips.push({ key: 'layout', label: more.layout })
+  }
+  if (more.orientation) {
+    chips.push({ key: 'orientation', label: `朝向 ${more.orientation}` })
+  }
+  if (more.sort) {
+    chips.push({ key: 'sort', label: labelOfOption(sortOptions, more.sort) })
+  }
+
+  return chips
+})
+
+function removeChip(key) {
+  if (key === 'building') {
+    buildingIndex.value = 0
+  } else if (key === 'status') {
+    statusFilter.value = ''
+  } else if (key === 'keyword') {
+    keyword.value = ''
+  } else {
+    moreFilter.value = { ...moreFilter.value, [key]: '' }
+  }
+  reload()
+}
 
 function togglePanel(name) {
   if (openPanel.value === name) {
@@ -744,6 +813,43 @@ function openRoom(room) {
   height: 28rpx;
   background: #efe6dc;
   flex-shrink: 0;
+}
+
+/* 已选条件胶囊行 */
+.chip-scroll {
+  margin-top: 14rpx;
+  white-space: nowrap;
+}
+
+.chip-line {
+  display: flex;
+  width: max-content;
+  gap: 12rpx;
+  padding: 0 2rpx;
+}
+
+.chip-item {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: #fdf1e6;
+  color: #c96a22;
+  font-size: 22rpx;
+}
+
+.chip-close {
+  font-size: 18rpx;
+  color: #d89a63;
+}
+
+.chip-clear {
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: #f3ede6;
+  color: #8d8175;
+  font-size: 22rpx;
 }
 
 /* 下拉面板：绝对定位浮在列表之上，不挤压内容 */
