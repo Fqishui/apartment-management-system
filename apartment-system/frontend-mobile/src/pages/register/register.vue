@@ -114,7 +114,7 @@ async function handleSubmit() {
 
 <style scoped>
 .tips {
-  background: #eaf1ff;
+  background: #fdf6ee;
   border-radius: 18rpx;
   padding: 24rpx 28rpx;
   margin-bottom: 24rpx;
@@ -122,7 +122,7 @@ async function handleSubmit() {
 
 .tips-title {
   display: block;
-  color: #2b6df6;
+  color: #c96a22;
   font-size: 26rpx;
   font-weight: 600;
   margin-bottom: 8rpx;
@@ -130,7 +130,7 @@ async function handleSubmit() {
 
 .tips-text {
   font-size: 24rpx;
-  color: #5a6072;
+  color: #6e6255;
   line-height: 1.7;
 }
 
@@ -140,7 +140,7 @@ async function handleSubmit() {
 }
 
 .link {
-  color: #2b6df6;
+  color: #c96a22;
   font-size: 26rpx;
 }
 </style>

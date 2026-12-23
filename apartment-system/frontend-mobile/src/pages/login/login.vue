@@ -123,7 +123,7 @@ function toRegister() {
 <style scoped>
 .login-page {
   min-height: 100vh;
-  background: linear-gradient(160deg, #2b6df6 0%, #4f8bff 38%, #f5f6fa 38%, #f5f6fa 100%);
+  background: linear-gradient(160deg, #d9782f 0%, #e8974c 38%, #f7f4ef 38%, #f7f4ef 100%);
   padding-bottom: 60rpx;
 }
 
@@ -154,9 +154,9 @@ function toRegister() {
 .login-card {
   margin: 0 32rpx;
   background: #ffffff;
-  border-radius: 24rpx;
+  border-radius: 26rpx;
   padding: 40rpx 36rpx 32rpx;
-  box-shadow: 0 16rpx 40rpx rgba(20, 40, 90, 0.12);
+  box-shadow: 0 16rpx 40rpx rgba(84, 58, 34, 0.12);
 }
 
 .login-title {
@@ -180,7 +180,7 @@ function toRegister() {
 }
 
 .link {
-  color: #2b6df6;
+  color: #c96a22;
   font-size: 26rpx;
 }
 

@@ -10,10 +10,10 @@ export default {
 </script>
 
 <style>
-/* 全局基础样式：统一底色、字体与盒模型 */
+/* 全局基础样式：统一底色、字体与盒模型（暖色主题，与业主 PC 端一致） */
 page {
-  background-color: #f5f6fa;
-  color: #1f2430;
+  background-color: #f7f4ef;
+  color: #2b241c;
   font-size: 28rpx;
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC',
     'Microsoft YaHei', sans-serif;
@@ -39,10 +39,10 @@ button::after {
 
 .card {
   background: #ffffff;
-  border-radius: 20rpx;
+  border-radius: 24rpx;
   padding: 28rpx;
   margin-bottom: 24rpx;
-  box-shadow: 0 6rpx 20rpx rgba(31, 36, 48, 0.04);
+  box-shadow: 0 8rpx 22rpx rgba(84, 58, 34, 0.05);
 }
 
 .card-title {
@@ -66,12 +66,12 @@ button::after {
 }
 
 .muted {
-  color: #8a90a2;
+  color: #8d8175;
   font-size: 24rpx;
 }
 
 .value {
-  color: #1f2430;
+  color: #2b241c;
   font-size: 26rpx;
 }
 
@@ -84,13 +84,13 @@ button::after {
 }
 
 .field-label {
-  color: #8a90a2;
+  color: #8d8175;
   flex-shrink: 0;
   margin-right: 24rpx;
 }
 
 .field-value {
-  color: #1f2430;
+  color: #2b241c;
   text-align: right;
   flex: 1;
   word-break: break-all;
@@ -98,7 +98,7 @@ button::after {
 
 .divider {
   height: 1rpx;
-  background: #eef0f5;
+  background: #f1e8de;
   margin: 16rpx 0;
 }
 
@@ -113,19 +113,19 @@ button::after {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #2b6df6, #4f8bff);
+  background: linear-gradient(135deg, #e08a45, #d9782f);
   color: #ffffff;
-  box-shadow: 0 8rpx 20rpx rgba(43, 109, 246, 0.24);
+  box-shadow: 0 8rpx 20rpx rgba(217, 120, 47, 0.26);
 }
 
 .btn-ghost {
-  background: #eef3ff;
-  color: #2b6df6;
+  background: #fdf1e6;
+  color: #c96a22;
 }
 
 .btn-plain {
-  background: #f4f5f9;
-  color: #4a5163;
+  background: #f3ede6;
+  color: #5b5147;
 }
 
 .btn-danger {
@@ -146,14 +146,14 @@ button::after {
 
 .form-label {
   font-size: 26rpx;
-  color: #5a6072;
+  color: #6e6255;
   margin-bottom: 12rpx;
   display: block;
 }
 
 .form-input {
   height: 84rpx;
-  background: #f6f7fb;
+  background: #f8f3ed;
   border-radius: 14rpx;
   padding: 0 24rpx;
   font-size: 28rpx;
@@ -162,7 +162,7 @@ button::after {
 .form-textarea {
   width: 100%;
   min-height: 160rpx;
-  background: #f6f7fb;
+  background: #f8f3ed;
   border-radius: 14rpx;
   padding: 20rpx 24rpx;
   font-size: 28rpx;
@@ -178,12 +178,12 @@ button::after {
 }
 
 .chip-active {
-  background: #2b6df6;
+  background: linear-gradient(135deg, #e08a45, #d9782f);
   color: #ffffff;
 }
 
 .chip-normal {
-  background: #f0f2f7;
-  color: #616879;
+  background: #f3ede6;
+  color: #6e6255;
 }
 </style>

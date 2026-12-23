@@ -371,7 +371,7 @@ function handleCancel(item) {
 
 .picker-box {
   height: 84rpx;
-  background: #f6f7fb;
+  background: #f8f3ed;
   border-radius: 14rpx;
   padding: 0 24rpx;
   display: flex;

@@ -35,12 +35,12 @@ defineProps({
 }
 
 .status-tag--primary {
-  background: #eaf1ff;
-  color: #2b6df6;
+  background: #fdf1e6;
+  color: #c96a22;
 }
 
 .status-tag--info {
-  background: #f0f2f7;
-  color: #6b7280;
+  background: #f3ede6;
+  color: #6e6255;
 }
 </style>

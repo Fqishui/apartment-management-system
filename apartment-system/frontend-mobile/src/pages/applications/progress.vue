@@ -251,7 +251,7 @@ function dotClass(result) {
 .code-num {
   font-size: 28rpx;
   font-weight: 700;
-  color: #f97316;
+  color: #d9782f;
 }
 
 .room-remark {

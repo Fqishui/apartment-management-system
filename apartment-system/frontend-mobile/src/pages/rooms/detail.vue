@@ -188,7 +188,7 @@ async function handleSubmit() {
 .detail-page {
   /* 扣除顶部原生导航栏高度，避免整页被撑出多余滚动 */
   min-height: calc(100vh - var(--window-top, 0px));
-  background: #f5f6fa;
+  background: #f7f4ef;
   padding-bottom: 180rpx;
 }
 
@@ -196,7 +196,7 @@ async function handleSubmit() {
 .gallery {
   position: relative;
   height: 500rpx;
-  background: #e9ecf2;
+  background: #f0ebe4;
 }
 
 .gallery-swiper {
@@ -230,7 +230,7 @@ async function handleSubmit() {
 .room-name {
   font-size: 36rpx;
   font-weight: 700;
-  color: #1f2430;
+  color: #2b241c;
 }
 
 .rent-row {
@@ -242,13 +242,13 @@ async function handleSubmit() {
 .rent-num {
   font-size: 56rpx;
   font-weight: 700;
-  color: #f97316;
+  color: #d9782f;
   line-height: 1.1;
 }
 
 .rent-unit {
   font-size: 24rpx;
-  color: #f97316;
+  color: #d9782f;
   margin-left: 6rpx;
 }
 
@@ -257,7 +257,7 @@ async function handleSubmit() {
   align-items: center;
   margin-top: 24rpx;
   padding-top: 22rpx;
-  border-top: 1rpx solid #f2f4f8;
+  border-top: 1rpx solid #f4ece3;
 }
 
 .metric {
@@ -270,27 +270,27 @@ async function handleSubmit() {
 .metric-line {
   width: 1rpx;
   height: 56rpx;
-  background: #eef0f5;
+  background: #f1e8de;
 }
 
 .metric-value {
   font-size: 28rpx;
   font-weight: 600;
-  color: #1f2430;
+  color: #2b241c;
   text-align: center;
 }
 
 .metric-label {
   margin-top: 8rpx;
   font-size: 22rpx;
-  color: #8a90a2;
+  color: #8d8175;
 }
 
 /* ---------- 简介 ---------- */
 .intro-line {
   display: block;
   font-size: 26rpx;
-  color: #4a5163;
+  color: #5b5147;
   line-height: 1.85;
   margin-bottom: 8rpx;
 }
@@ -302,7 +302,7 @@ async function handleSubmit() {
 /* ---------- 设施网格 ---------- */
 .card-tip {
   font-size: 22rpx;
-  color: #b6bccb;
+  color: #b3a696;
   font-weight: 400;
 }
 
@@ -323,7 +323,7 @@ async function handleSubmit() {
   width: 76rpx;
   height: 76rpx;
   border-radius: 22rpx;
-  background: #f4f7ff;
+  background: #fdf6ee;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -333,7 +333,7 @@ async function handleSubmit() {
 .facility-label {
   margin-top: 10rpx;
   font-size: 22rpx;
-  color: #5a6072;
+  color: #6e6255;
 }
 
 .facility-off {
@@ -344,7 +344,7 @@ async function handleSubmit() {
   display: block;
   text-align: right;
   font-size: 22rpx;
-  color: #b6bccb;
+  color: #b3a696;
   margin-top: 8rpx;
 }
 
@@ -370,7 +370,7 @@ async function handleSubmit() {
   align-items: center;
   background: #ffffff;
   padding: 18rpx 28rpx calc(18rpx + env(safe-area-inset-bottom));
-  box-shadow: 0 -6rpx 20rpx rgba(31, 36, 48, 0.06);
+  box-shadow: 0 -6rpx 20rpx rgba(84, 58, 34, 0.07);
 }
 
 .footer-price {
@@ -383,12 +383,12 @@ async function handleSubmit() {
 .footer-num {
   font-size: 42rpx;
   font-weight: 700;
-  color: #f97316;
+  color: #d9782f;
 }
 
 .footer-unit {
   font-size: 22rpx;
-  color: #f97316;
+  color: #d9782f;
   margin-left: 4rpx;
 }
 

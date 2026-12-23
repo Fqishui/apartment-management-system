@@ -27,6 +27,7 @@
         >
           <view class="bubble" :class="msg.role === 'user' ? 'bubble--user' : 'bubble--bot'">
             <view v-if="msg.role === 'bot' && msg.source === 'ai'" class="source-tag source-tag--ai">AI 生成 · 仅供参考</view>
+            <view v-else-if="msg.role === 'bot' && msg.source === 'system'" class="source-tag source-tag--system">智能助手</view>
             <view v-else-if="msg.role === 'bot' && msg.source === 'knowledge'" class="source-tag">知识库标准答复</view>
             <text class="bubble-text">{{ msg.text }}</text>
             <text class="bubble-time">{{ msg.time }}</text>
@@ -98,12 +99,27 @@ function pushMessage(role, text, source = 'none') {
 /** 历史记录没有 answerSource 字段，按依据标识与处理结果推断来源 */
 function sourceOfRecord(record) {
   if (record.answerSource) {
-    return record.answerSource === 'AI' ? 'ai' : record.answerSource === 'KNOWLEDGE' ? 'knowledge' : 'none'
+    return sourceOf(record.answerSource)
   }
   if ((record.sourceRefs || '').indexOf('"ai:') >= 0) {
     return 'ai'
   }
   return record.processResult === 'NO_MATCH' ? 'none' : 'knowledge'
+}
+
+/** 后端 answerSource：KNOWLEDGE / AI / SYSTEM / NONE */
+function sourceOf(answerSource) {
+  const text = String(answerSource || '').toUpperCase()
+  if (text.includes('AI')) {
+    return 'ai'
+  }
+  if (text.includes('SYSTEM')) {
+    return 'system'
+  }
+  if (text.includes('KNOWLEDGE')) {
+    return 'knowledge'
+  }
+  return 'none'
 }
 
 function scrollToBottom() {
@@ -159,8 +175,7 @@ async function handleSend() {
       question: text
     })
     sessionId.value = result.sessionId
-    const source = result.answerSource === 'AI' ? 'ai' : result.answerSource === 'KNOWLEDGE' ? 'knowledge' : 'none'
-    pushMessage('bot', result.answerText || '暂时没有找到相关答案', source)
+    pushMessage('bot', result.answerText || '暂时没有找到相关答案', sourceOf(result.answerSource))
   } catch (e) {
     pushMessage('bot', '网络或服务异常，请稍后再试')
   } finally {
@@ -179,7 +194,7 @@ async function handleSend() {
   bottom: var(--window-bottom, 0);
   display: flex;
   flex-direction: column;
-  background: #f5f6fa;
+  background: #f7f4ef;
 }
 
 .chat-head {
@@ -188,7 +203,7 @@ async function handleSend() {
   justify-content: space-between;
   padding: 24rpx 32rpx;
   background: #ffffff;
-  border-bottom: 1rpx solid #f0f2f7;
+  border-bottom: 1rpx solid #f4ece3;
 }
 
 .chat-title {
@@ -201,13 +216,13 @@ async function handleSend() {
   display: block;
   margin-top: 6rpx;
   font-size: 22rpx;
-  color: #8a90a2;
+  color: #8d8175;
 }
 
 .new-session {
   font-size: 24rpx;
-  color: #2b6df6;
-  background: #eef3ff;
+  color: #c96a22;
+  background: #fdf1e6;
   padding: 10rpx 20rpx;
   border-radius: 999rpx;
 }
@@ -225,9 +240,10 @@ async function handleSend() {
 
 .welcome-card {
   background: #ffffff;
-  border-radius: 20rpx;
+  border-radius: 24rpx;
   padding: 28rpx;
   margin-bottom: 24rpx;
+  box-shadow: 0 8rpx 22rpx rgba(84, 58, 34, 0.05);
 }
 
 .welcome-title {
@@ -240,13 +256,13 @@ async function handleSend() {
   display: block;
   margin: 14rpx 0 10rpx;
   font-size: 24rpx;
-  color: #8a90a2;
+  color: #8d8175;
 }
 
 .example {
   font-size: 25rpx;
-  color: #2b6df6;
-  background: #f7faff;
+  color: #c96a22;
+  background: #fdf6ee;
   border-radius: 12rpx;
   padding: 16rpx 20rpx;
   margin-top: 12rpx;
@@ -273,14 +289,14 @@ async function handleSend() {
 }
 
 .bubble--user {
-  background: linear-gradient(135deg, #2b6df6, #4f8bff);
+  background: linear-gradient(135deg, #e08a45, #d9782f);
   border-bottom-right-radius: 6rpx;
 }
 
 .bubble--bot {
   background: #ffffff;
   border-bottom-left-radius: 6rpx;
-  box-shadow: 0 4rpx 14rpx rgba(31, 36, 48, 0.05);
+  box-shadow: 0 4rpx 14rpx rgba(84, 58, 34, 0.06);
 }
 
 .bubble-text {
@@ -295,7 +311,7 @@ async function handleSend() {
 }
 
 .bubble--bot .bubble-text {
-  color: #333a4a;
+  color: #3a322a;
 }
 
 .bubble-time {
@@ -306,7 +322,7 @@ async function handleSend() {
 }
 
 .bubble--bot .bubble-time {
-  color: #b6bccb;
+  color: #c3b7a9;
 }
 
 .unmatched-tip {
@@ -321,13 +337,18 @@ async function handleSend() {
   padding: 4rpx 14rpx;
   border-radius: 999rpx;
   font-size: 19rpx;
-  color: #2b6df6;
-  background: #eef3ff;
+  color: #b07a3c;
+  background: #fdf3e6;
 }
 
 .source-tag--ai {
   color: #7b5cf0;
   background: #f1edff;
+}
+
+.source-tag--system {
+  color: #c96a22;
+  background: #fdf1e6;
 }
 
 .chat-bottom {
@@ -340,13 +361,13 @@ async function handleSend() {
   gap: 16rpx;
   padding: 18rpx 24rpx calc(18rpx + env(safe-area-inset-bottom));
   background: #ffffff;
-  box-shadow: 0 -6rpx 20rpx rgba(31, 36, 48, 0.05);
+  box-shadow: 0 -6rpx 20rpx rgba(84, 58, 34, 0.06);
 }
 
 .chat-input {
   flex: 1;
   height: 76rpx;
-  background: #f6f7fb;
+  background: #f8f3ed;
   border-radius: 999rpx;
   padding: 0 28rpx;
   font-size: 27rpx;
@@ -359,12 +380,12 @@ async function handleSend() {
   text-align: center;
   border-radius: 999rpx;
   font-size: 27rpx;
-  background: #dfe3ec;
-  color: #9aa1b3;
+  background: #eee7df;
+  color: #b3a696;
 }
 
 .send-btn--active {
-  background: linear-gradient(135deg, #2b6df6, #4f8bff);
+  background: linear-gradient(135deg, #e08a45, #d9782f);
   color: #ffffff;
 }
 </style>

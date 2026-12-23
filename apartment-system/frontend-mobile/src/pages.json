@@ -24,7 +24,7 @@
     {
       "path": "pages/rooms/rooms",
       "style": {
-        "navigationBarTitleText": "可申请房源",
+        "navigationBarTitleText": "找房中心",
         "enablePullDownRefresh": true
       }
     },
@@ -133,7 +133,7 @@
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "住宅公寓服务",
     "navigationBarBackgroundColor": "#ffffff",
-    "backgroundColor": "#f5f6fa"
+    "backgroundColor": "#f7f4ef"
   },
   "tabBar": {
     "color": "#8C8377",

@@ -343,7 +343,7 @@ async function submitCheckout() {
 }
 
 .pill-active {
-  background: linear-gradient(135deg, #f97316, #fb923c);
+  background: linear-gradient(135deg, #e08a45, #d9782f);
   color: #ffffff;
   box-shadow: 0 6rpx 16rpx rgba(249, 115, 22, 0.22);
 }
@@ -368,7 +368,7 @@ async function submitCheckout() {
 .count-num {
   font-size: 30rpx;
   font-weight: 700;
-  color: #f97316;
+  color: #d9782f;
   margin: 0 6rpx;
 }
 
@@ -515,8 +515,8 @@ async function submitCheckout() {
 }
 
 .stay-option--active {
-  border-color: #f97316;
-  background: #fff8f1;
+  border-color: #d9782f;
+  background: #fdf6ee;
 }
 
 .stay-option-title {
@@ -540,8 +540,8 @@ async function submitCheckout() {
 }
 
 .radio--on {
-  border-color: #f97316;
-  background: radial-gradient(circle, #f97316 0%, #f97316 45%, #ffffff 48%);
+  border-color: #d9782f;
+  background: radial-gradient(circle, #d9782f 0%, #d9782f 45%, #ffffff 48%);
 }
 
 .sheet-submit {

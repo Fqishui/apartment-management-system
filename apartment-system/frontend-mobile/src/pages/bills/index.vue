@@ -262,12 +262,12 @@ async function doPay(id) {
 
 <style scoped>
 .summary {
-  background: linear-gradient(150deg, #2b6df6, #4f8bff);
-  border-radius: 20rpx;
+  background: linear-gradient(150deg, #d9782f, #e8974c);
+  border-radius: 24rpx;
   padding: 28rpx 30rpx 22rpx;
   margin-bottom: 24rpx;
   color: #ffffff;
-  box-shadow: 0 10rpx 26rpx rgba(43, 109, 246, 0.22);
+  box-shadow: 0 10rpx 26rpx rgba(217, 120, 47, 0.24);
 }
 
 .summary-row {
@@ -340,10 +340,10 @@ async function doPay(id) {
 
 .bill-card {
   background: #ffffff;
-  border-radius: 20rpx;
+  border-radius: 24rpx;
   padding: 26rpx;
   margin-bottom: 20rpx;
-  box-shadow: 0 6rpx 20rpx rgba(31, 36, 48, 0.04);
+  box-shadow: 0 8rpx 22rpx rgba(84, 58, 34, 0.05);
 }
 
 .bill-head-left {
@@ -361,7 +361,7 @@ async function doPay(id) {
   display: block;
   margin-top: 6rpx;
   font-size: 22rpx;
-  color: #8a90a2;
+  color: #8d8175;
 }
 
 .bill-middle {
@@ -403,17 +403,17 @@ async function doPay(id) {
   justify-content: space-between;
   margin-top: 18rpx;
   padding-top: 16rpx;
-  border-top: 1rpx solid #f2f4f8;
+  border-top: 1rpx solid #f4ece3;
 }
 
 .bill-no {
   font-size: 21rpx;
-  color: #9aa1b3;
+  color: #b3a696;
 }
 
 .bill-link {
   font-size: 24rpx;
-  color: #2b6df6;
+  color: #d9782f;
 }
 
 .bill-btn {

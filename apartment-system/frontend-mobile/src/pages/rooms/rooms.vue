@@ -10,8 +10,28 @@
       </view>
     </view>
 
-    <!-- 筛选区：滚动时吸附在顶部 -->
-    <view class="filter-wrap">
+    <!-- 页签：在租房源 / 智能推荐，与 PC 端房源中心一致 -->
+    <view class="tab-wrap">
+      <view class="tabs">
+        <view
+          class="tab"
+          :class="tab === 'rooms' ? 'tab-active' : ''"
+          @click="switchTab('rooms')"
+        >
+          在租房源
+        </view>
+        <view
+          class="tab"
+          :class="tab === 'recommend' ? 'tab-active' : ''"
+          @click="switchTab('recommend')"
+        >
+          智能推荐
+        </view>
+      </view>
+    </view>
+
+    <!-- 页签一：在租房源 -->
+    <view v-show="tab === 'rooms'">
       <view class="filter-card">
         <view class="search-row">
           <text class="search-icon">🔍</text>
@@ -53,54 +73,59 @@
           </view>
         </view>
       </view>
+
+      <view class="list-wrap">
+        <text class="list-count">共 {{ total }} 间房源</text>
+
+        <!-- 房源大图卡片 -->
+        <view v-for="room in rooms" :key="room.id" class="room-card" @click="openRoom(room)">
+          <view class="thumb-wrap">
+            <image class="thumb" :src="roomImage(room)" mode="aspectFill" />
+            <view
+              class="thumb-badge"
+              :class="`thumb-badge--${typeOf(roomStatusMap, room.useStatus)}`"
+            >
+              {{ labelOf(roomStatusMap, room.useStatus) }}
+            </view>
+          </view>
+
+          <view class="card-body">
+            <view class="title-row">
+              <text class="room-name">{{ room.buildingName }} · {{ room.roomNumber }}</text>
+              <view class="rent">
+                <text class="rent-num">{{ roomRent(room) }}</text>
+                <text class="rent-unit">元/月</text>
+              </view>
+            </view>
+
+            <view class="meta-row">
+              <text class="meta-strong">{{ roomArea(room) }} ㎡</text>
+              <text class="meta-dot">·</text>
+              <text class="meta-text">{{ roomLayout(room) }}</text>
+            </view>
+
+            <text class="room-desc">{{ roomSummary(room) }}</text>
+
+            <view class="foot-row">
+              <view class="tag-row">
+                <text v-for="tag in roomTags(room)" :key="tag" class="tag">{{ tag }}</text>
+              </view>
+              <view class="view-btn">查看</view>
+            </view>
+          </view>
+        </view>
+
+        <empty-block v-if="!loading && rooms.length === 0" text="没有符合条件的房源" icon="🏠" />
+        <view v-if="loading" class="loading-text">加载中…</view>
+        <view v-else-if="rooms.length > 0 && rooms.length >= total" class="loading-text">
+          没有更多了
+        </view>
+      </view>
     </view>
 
-    <view class="list-wrap">
-      <text class="list-count">共 {{ total }} 间房源</text>
-
-      <!-- 房源大图卡片 -->
-      <view v-for="room in rooms" :key="room.id" class="room-card" @click="openRoom(room)">
-        <view class="thumb-wrap">
-          <image class="thumb" :src="roomImage(room)" mode="aspectFill" />
-          <view
-            class="thumb-badge"
-            :class="`thumb-badge--${typeOf(roomStatusMap, room.useStatus)}`"
-          >
-            {{ labelOf(roomStatusMap, room.useStatus) }}
-          </view>
-        </view>
-
-        <view class="card-body">
-          <view class="title-row">
-            <text class="room-name">{{ room.buildingName }} · {{ room.roomNumber }}</text>
-            <view class="rent">
-              <text class="rent-num">{{ roomRent(room) }}</text>
-              <text class="rent-unit">元/月</text>
-            </view>
-          </view>
-
-          <view class="meta-row">
-            <text class="meta-strong">{{ roomArea(room) }} ㎡</text>
-            <text class="meta-dot">·</text>
-            <text class="meta-text">{{ roomLayout(room) }}</text>
-          </view>
-
-          <text class="room-desc">{{ roomSummary(room) }}</text>
-
-          <view class="foot-row">
-            <view class="tag-row">
-              <text v-for="tag in roomTags(room)" :key="tag" class="tag">{{ tag }}</text>
-            </view>
-            <view class="view-btn">查看</view>
-          </view>
-        </view>
-      </view>
-
-      <empty-block v-if="!loading && rooms.length === 0" text="没有符合条件的房源" icon="🏠" />
-      <view v-if="loading" class="loading-text">加载中…</view>
-      <view v-else-if="rooms.length > 0 && rooms.length >= total" class="loading-text">
-        没有更多了
-      </view>
+    <!-- 页签二：智能推荐（复用独立页同一套组件） -->
+    <view v-if="tab === 'recommend'" class="rec-wrap">
+      <recommend-panel embedded />
     </view>
   </view>
 </template>
@@ -120,6 +145,7 @@ import {
   roomTags
 } from '@/utils/room'
 
+const tab = ref('rooms')
 const buildings = ref([])
 const buildingNames = ref(['全部楼宇'])
 const buildingIndex = ref(0)
@@ -137,19 +163,31 @@ const statusFilters = [
   { label: '已入住', value: 'OCCUPIED' }
 ]
 
-onLoad(async () => {
+onLoad(async (options) => {
+  // 支持从其他入口带参进入推荐页签
+  if (options && options.tab === 'recommend') {
+    tab.value = 'recommend'
+  }
   await loadBuildings()
   await reload()
 })
 
 onPullDownRefresh(async () => {
-  await reload()
+  if (tab.value === 'rooms') {
+    await reload()
+  }
   uni.stopPullDownRefresh()
 })
 
 onReachBottom(() => {
-  loadMore()
+  if (tab.value === 'rooms') {
+    loadMore()
+  }
 })
+
+function switchTab(next) {
+  tab.value = next
+}
 
 function loadMore() {
   if (rooms.value.length < total.value && !loading.value) {
@@ -225,18 +263,18 @@ function openRoom(room) {
 
 <style scoped>
 .rooms-page {
-  background: #f5f6fa;
+  background: #f7f4ef;
   padding-bottom: 40rpx;
 }
 
 /* ---------- 顶部小 hero ---------- */
 .hero {
   position: relative;
-  height: 280rpx;
+  height: 260rpx;
   margin: 24rpx 24rpx 0;
   border-radius: 24rpx;
   overflow: hidden;
-  box-shadow: 0 10rpx 26rpx rgba(43, 109, 246, 0.16);
+  box-shadow: 0 10rpx 26rpx rgba(84, 58, 34, 0.12);
 }
 
 .hero-img {
@@ -253,7 +291,12 @@ function openRoom(room) {
   top: 0;
   width: 100%;
   height: 100%;
-  background: linear-gradient(120deg, rgba(24, 32, 48, 0.72) 0%, rgba(24, 32, 48, 0.28) 60%, rgba(24, 32, 48, 0.08) 100%);
+  background: linear-gradient(
+    120deg,
+    rgba(38, 28, 20, 0.78) 0%,
+    rgba(58, 40, 26, 0.44) 58%,
+    rgba(120, 72, 34, 0.16) 100%
+  );
 }
 
 .hero-text {
@@ -275,31 +318,58 @@ function openRoom(room) {
 .hero-sub {
   display: block;
   margin-top: 10rpx;
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(255, 255, 255, 0.88);
   font-size: 23rpx;
 }
 
-/* ---------- 筛选区 ---------- */
-.filter-wrap {
+/* ---------- 页签 ---------- */
+.tab-wrap {
   position: sticky;
   /* 吸附在 H5 原生导航栏下方，避免被固定头部遮挡 */
   top: var(--window-top, 0px);
   z-index: 20;
   padding: 20rpx 24rpx 0;
-  background: #f5f6fa;
+  background: #f7f4ef;
 }
 
-.filter-card {
+.tabs {
+  display: flex;
+  padding: 6rpx;
   background: #ffffff;
-  border-radius: 20rpx;
+  border-radius: 999rpx;
+  box-shadow: 0 6rpx 18rpx rgba(84, 58, 34, 0.06);
+}
+
+.tab {
+  flex: 1;
+  height: 68rpx;
+  line-height: 68rpx;
+  text-align: center;
+  border-radius: 999rpx;
+  font-size: 27rpx;
+  color: #6e6255;
+}
+
+.tab-active {
+  background: linear-gradient(135deg, #e08a45, #d9782f);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 6rpx 14rpx rgba(217, 120, 47, 0.26);
+}
+
+/* ---------- 筛选区 ---------- */
+.filter-card {
+  margin: 20rpx 24rpx 0;
+  background: #ffffff;
+  border-radius: 24rpx;
   padding: 20rpx 0 12rpx;
-  box-shadow: 0 6rpx 20rpx rgba(31, 36, 48, 0.05);
+  box-shadow: 0 8rpx 22rpx rgba(84, 58, 34, 0.05);
 }
 
 .search-row {
   display: flex;
   align-items: center;
-  background: #f6f7fb;
+  background: #f8f3ed;
   border-radius: 999rpx;
   padding: 0 24rpx;
   height: 76rpx;
@@ -318,7 +388,7 @@ function openRoom(room) {
 }
 
 .search-btn {
-  color: #2b6df6;
+  color: #d9782f;
   font-size: 25rpx;
   padding-left: 16rpx;
 }
@@ -349,14 +419,16 @@ function openRoom(room) {
 }
 
 .pill-active {
-  background: #2b6df6;
-  color: #ffffff;
-  box-shadow: 0 6rpx 16rpx rgba(43, 109, 246, 0.24);
+  background: #fdf1e6;
+  color: #c96a22;
+  border: 1rpx solid rgba(217, 120, 47, 0.4);
+  font-weight: 600;
 }
 
 .pill-normal {
-  background: #f0f2f7;
-  color: #616879;
+  background: #f3ede6;
+  color: #6e6255;
+  border: 1rpx solid transparent;
 }
 
 /* ---------- 房源卡片 ---------- */
@@ -367,16 +439,16 @@ function openRoom(room) {
 .list-count {
   display: block;
   font-size: 24rpx;
-  color: #8a90a2;
-  margin: 16rpx 4rpx 16rpx;
+  color: #8d8175;
+  margin: 0 4rpx 16rpx;
 }
 
 .room-card {
   background: #ffffff;
-  border-radius: 22rpx;
+  border-radius: 24rpx;
   overflow: hidden;
   margin-bottom: 24rpx;
-  box-shadow: 0 8rpx 24rpx rgba(31, 36, 48, 0.06);
+  box-shadow: 0 10rpx 26rpx rgba(84, 58, 34, 0.07);
 }
 
 .thumb-wrap {
@@ -384,7 +456,7 @@ function openRoom(room) {
   width: 100%;
   /* 16:10 大图 */
   padding-top: 62.5%;
-  background: #eef0f5;
+  background: #f0ebe4;
 }
 
 .thumb {
@@ -411,7 +483,7 @@ function openRoom(room) {
 }
 
 .thumb-badge--primary {
-  background: rgba(43, 109, 246, 0.92);
+  background: rgba(217, 120, 47, 0.92);
 }
 
 .thumb-badge--info {
@@ -431,7 +503,7 @@ function openRoom(room) {
 .room-name {
   font-size: 32rpx;
   font-weight: 700;
-  color: #1f2430;
+  color: #2b241c;
 }
 
 .rent {
@@ -442,12 +514,12 @@ function openRoom(room) {
 .rent-num {
   font-size: 36rpx;
   font-weight: 700;
-  color: #f97316;
+  color: #d9782f;
 }
 
 .rent-unit {
   font-size: 22rpx;
-  color: #f97316;
+  color: #d9782f;
   margin-left: 4rpx;
 }
 
@@ -459,71 +531,76 @@ function openRoom(room) {
 
 .meta-strong {
   font-size: 25rpx;
-  color: #4a5163;
+  color: #5b5147;
   font-weight: 600;
 }
 
 .meta-dot {
   margin: 0 10rpx;
-  color: #c4c9d6;
+  color: #cdc0b2;
 }
 
 .meta-text {
   font-size: 25rpx;
-  color: #5a6072;
+  color: #8d8175;
 }
 
 .room-desc {
+  display: block;
   margin-top: 12rpx;
-  font-size: 24rpx;
-  color: #8a90a2;
+  font-size: 23rpx;
+  color: #8d8175;
   line-height: 1.6;
   overflow: hidden;
   text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
 }
 
 .foot-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 18rpx;
-  padding-top: 18rpx;
-  border-top: 1rpx solid #f2f4f8;
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid #f4ece3;
 }
 
 .tag-row {
   display: flex;
-  gap: 12rpx;
+  flex-wrap: wrap;
+  gap: 10rpx;
   flex: 1;
-  overflow: hidden;
+  min-width: 0;
 }
 
 .tag {
-  padding: 8rpx 18rpx;
-  border-radius: 10rpx;
-  background: #f4f7ff;
-  color: #4a6fa5;
+  padding: 6rpx 16rpx;
+  border-radius: 8rpx;
+  background: #fdf6ee;
+  color: #a1703f;
   font-size: 21rpx;
 }
 
 .view-btn {
   flex-shrink: 0;
   margin-left: 16rpx;
-  padding: 12rpx 32rpx;
+  padding: 10rpx 26rpx;
   border-radius: 999rpx;
-  background: linear-gradient(135deg, #2b6df6, #4f8bff);
-  color: #ffffff;
+  background: #fdf1e6;
+  color: #c96a22;
   font-size: 24rpx;
-  box-shadow: 0 6rpx 16rpx rgba(43, 109, 246, 0.24);
+  font-weight: 600;
 }
 
 .loading-text {
   text-align: center;
-  color: #9aa1b3;
-  font-size: 24rpx;
+  color: #b3a696;
+  font-size: 23rpx;
   padding: 24rpx 0;
+}
+
+/* ---------- 推荐页签 ---------- */
+.rec-wrap {
+  padding: 24rpx 24rpx 0;
 }
 </style>

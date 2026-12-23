@@ -234,12 +234,12 @@ function goRecords() {
 
 <style scoped>
 .summary {
-  background: linear-gradient(150deg, #2b6df6, #4f8bff);
-  border-radius: 20rpx;
+  background: linear-gradient(150deg, #d9782f, #e8974c);
+  border-radius: 24rpx;
   padding: 28rpx 30rpx;
   margin-bottom: 24rpx;
   color: #ffffff;
-  box-shadow: 0 10rpx 26rpx rgba(43, 109, 246, 0.22);
+  box-shadow: 0 10rpx 26rpx rgba(217, 120, 47, 0.24);
 }
 
 .summary-left {
