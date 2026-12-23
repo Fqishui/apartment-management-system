@@ -56,8 +56,20 @@
 
         <view class="filter-divider" />
 
+        <!-- 更多筛选：价格 / 户型 / 朝向 -->
         <view
           class="filter-item"
+          :class="{ 'filter-item--active': openPanel === 'more' || moreActive }"
+          @click="togglePanel('more')"
+        >
+          <text class="filter-label">{{ moreActive ? `更多·${moreCount}` : '更多' }}</text>
+          <text class="filter-caret" :class="{ 'filter-caret--open': openPanel === 'more' }">▾</text>
+        </view>
+
+        <view class="filter-divider" />
+
+        <view
+          class="filter-item filter-item--search"
           :class="{ 'filter-item--active': openPanel === 'search' || keyword !== '' }"
           @click="togglePanel('search')"
         >
@@ -92,6 +104,58 @@
           >
             {{ item.label }}
           </view>
+        </view>
+      </view>
+
+      <view v-else-if="openPanel === 'more'" class="dropdown">
+        <view class="more-group">
+          <text class="more-title">价格</text>
+          <view class="option-grid">
+            <view
+              v-for="item in priceOptions"
+              :key="item.value"
+              class="option"
+              :class="{ 'option-active': moreDraft.price === item.value }"
+              @click="moreDraft.price = item.value"
+            >
+              {{ item.label }}
+            </view>
+          </view>
+        </view>
+
+        <view class="more-group">
+          <text class="more-title">户型</text>
+          <view class="option-grid">
+            <view
+              v-for="item in layoutOptions"
+              :key="item.value"
+              class="option"
+              :class="{ 'option-active': moreDraft.layout === item.value }"
+              @click="moreDraft.layout = item.value"
+            >
+              {{ item.label }}
+            </view>
+          </view>
+        </view>
+
+        <view class="more-group">
+          <text class="more-title">朝向</text>
+          <view class="option-grid">
+            <view
+              v-for="item in orientationOptions"
+              :key="item.value"
+              class="option"
+              :class="{ 'option-active': moreDraft.orientation === item.value }"
+              @click="moreDraft.orientation = item.value"
+            >
+              {{ item.label }}
+            </view>
+          </view>
+        </view>
+
+        <view class="more-foot">
+          <view class="more-reset" @click="resetMoreDraft">重置</view>
+          <view class="more-confirm" @click="applyMore">确定</view>
         </view>
       </view>
 
@@ -181,16 +245,19 @@ import { listBuildings, pageRooms } from '@/utils/api'
 import { roomStatusMap, labelOf, typeOf } from '@/utils/dict'
 import {
   BUILDING_IMAGE,
+  ROOM_LAYOUTS,
+  ROOM_ORIENTATIONS,
   roomImage,
   roomArea,
   roomRent,
   roomLayout,
+  roomOrientation,
   roomSummary,
   roomTags
 } from '@/utils/room'
 
 const tab = ref('rooms')
-/** 当前展开的筛选下拉：building / status / search，空串表示收起 */
+/** 当前展开的筛选下拉：building / status / more / search，空串表示收起 */
 const openPanel = ref('')
 const buildings = ref([])
 const buildingNames = ref(['全部楼宇'])
@@ -201,7 +268,31 @@ const rooms = ref([])
 const total = ref(0)
 const pageNum = ref(1)
 const pageSize = 10
+/** 本地筛选模式下一次拉取的最大条数，与后端 pageSize 上限一致 */
+const MAX_LOCAL_POOL = 100
 const loading = ref(false)
+
+/** 更多筛选已生效的条件 */
+const moreFilter = ref({ price: '', layout: '', orientation: '' })
+/** 更多筛选面板里的草稿条件，点「确定」才生效 */
+const moreDraft = ref({ price: '', layout: '', orientation: '' })
+/** 本地筛选模式下的全量候选房源（价格/户型/朝向为前端展示口径） */
+const localPool = ref([])
+
+// 价格区间贴合演示数据的租金分布（2000 / 2400 / 2800 / 3200 元）
+const priceOptions = [
+  { label: '不限', value: '' },
+  { label: '2500 以下', value: 'lt2500', min: 0, max: 2500 },
+  { label: '2500-3000', value: '2500-3000', min: 2500, max: 3000 },
+  { label: '3000 以上', value: 'gte3000', min: 3000, max: Infinity }
+]
+
+const layoutOptions = [{ label: '不限', value: '' }, ...ROOM_LAYOUTS.map((item) => ({ label: item, value: item }))]
+
+const orientationOptions = [
+  { label: '不限', value: '' },
+  ...ROOM_ORIENTATIONS.map((item) => ({ label: item, value: item }))
+]
 
 const statusFilters = [
   { label: '全部状态', value: '' },
@@ -249,8 +340,23 @@ const currentStatusLabel = computed(() => {
   return hit ? hit.label : '状态'
 })
 
+/** 更多筛选生效中的条件个数：0 表示未启用 */
+const moreCount = computed(
+  () => ['price', 'layout', 'orientation'].filter((key) => moreFilter.value[key]).length
+)
+
+const moreActive = computed(() => moreCount.value > 0)
+
 function togglePanel(name) {
-  openPanel.value = openPanel.value === name ? '' : name
+  if (openPanel.value === name) {
+    openPanel.value = ''
+    return
+  }
+  if (name === 'more') {
+    // 每次展开都用已生效条件重置草稿，取消不会污染已选条件
+    moreDraft.value = { ...moreFilter.value }
+  }
+  openPanel.value = name
 }
 
 function closePanel() {
@@ -274,11 +380,53 @@ function applySearch() {
   reload()
 }
 
-function loadMore() {
-  if (rooms.value.length < total.value && !loading.value) {
-    pageNum.value += 1
-    loadRooms()
+function resetMoreDraft() {
+  moreDraft.value = { price: '', layout: '', orientation: '' }
+}
+
+function applyMore() {
+  moreFilter.value = { ...moreDraft.value }
+  closePanel()
+  reload()
+}
+
+/** 价格、户型、朝向是前端展示口径，按推导后的值匹配 */
+function matchMore(room) {
+  const { price, layout, orientation } = moreFilter.value
+
+  if (price) {
+    const bucket = priceOptions.find((item) => item.value === price)
+    if (bucket) {
+      const rent = roomRent(room)
+      if (rent < bucket.min || rent >= bucket.max) {
+        return false
+      }
+    }
   }
+
+  if (layout && roomLayout(room) !== layout) {
+    return false
+  }
+
+  if (orientation && roomOrientation(room) !== orientation) {
+    return false
+  }
+
+  return true
+}
+
+function loadMore() {
+  if (loading.value || rooms.value.length >= total.value) {
+    return
+  }
+  if (moreActive.value) {
+    // 本地筛选模式：从候选池里继续截取
+    pageNum.value += 1
+    rooms.value = localPool.value.slice(0, pageNum.value * pageSize)
+    return
+  }
+  pageNum.value += 1
+  loadRooms()
 }
 
 async function loadBuildings() {
@@ -298,9 +446,19 @@ function currentBuildingId() {
   return buildings.value[index - 1]?.id
 }
 
+/** 服务端支持的查询条件：楼宇、状态、关键字 */
+function serverParams() {
+  return {
+    buildingId: currentBuildingId(),
+    useStatus: statusFilter.value || undefined,
+    keyword: keyword.value.trim() || undefined
+  }
+}
+
 async function reload() {
   pageNum.value = 1
   rooms.value = []
+  localPool.value = []
   total.value = 0
   await loadRooms()
 }
@@ -311,13 +469,16 @@ async function loadRooms() {
   }
   loading.value = true
   try {
-    const page = await pageRooms({
-      buildingId: currentBuildingId(),
-      useStatus: statusFilter.value || undefined,
-      keyword: keyword.value.trim() || undefined,
-      pageNum: pageNum.value,
-      pageSize
-    })
+    if (moreActive.value) {
+      // 价格/户型/朝向不在后端查询条件里：先取满足服务端条件的房源，再本地过滤与分页
+      const page = await pageRooms({ ...serverParams(), pageNum: 1, pageSize: MAX_LOCAL_POOL })
+      localPool.value = (page.list || []).filter(matchMore)
+      total.value = localPool.value.length
+      rooms.value = localPool.value.slice(0, pageSize)
+      pageNum.value = 1
+      return
+    }
+    const page = await pageRooms({ ...serverParams(), pageNum: pageNum.value, pageSize })
     total.value = page.total || 0
     rooms.value = pageNum.value === 1 ? page.list || [] : rooms.value.concat(page.list || [])
   } catch (e) {
@@ -448,13 +609,17 @@ function openRoom(room) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8rpx;
+  gap: 6rpx;
   height: 100%;
 }
 
+.filter-item--search {
+  flex: 1.15;
+}
+
 .filter-label {
-  max-width: 150rpx;
-  font-size: 25rpx;
+  max-width: 130rpx;
+  font-size: 24rpx;
   color: #5b5147;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -496,6 +661,8 @@ function openRoom(room) {
   right: 24rpx;
   top: calc(100% + 4rpx);
   z-index: 30;
+  max-height: 62vh;
+  overflow-y: auto;
   padding: 20rpx;
   background: #ffffff;
   border-radius: 20rpx;
@@ -533,6 +700,53 @@ function openRoom(room) {
   color: #c96a22;
   border-color: rgba(217, 120, 47, 0.4);
   font-weight: 600;
+}
+
+/* 更多筛选：价格 / 户型 / 朝向 三组条件 */
+.more-group + .more-group {
+  margin-top: 20rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx dashed #f0e7dd;
+}
+
+.more-title {
+  display: block;
+  margin-bottom: 14rpx;
+  font-size: 23rpx;
+  color: #8d8175;
+}
+
+.more-foot {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid #f4ece3;
+}
+
+.more-reset {
+  flex: 1;
+  height: 76rpx;
+  line-height: 76rpx;
+  text-align: center;
+  border-radius: 999rpx;
+  background: #f3ede6;
+  color: #6e6255;
+  font-size: 26rpx;
+}
+
+.more-confirm {
+  flex: 2;
+  height: 76rpx;
+  line-height: 76rpx;
+  text-align: center;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #e08a45, #d9782f);
+  color: #ffffff;
+  font-size: 26rpx;
+  font-weight: 600;
+  box-shadow: 0 8rpx 18rpx rgba(217, 120, 47, 0.24);
 }
 
 .search-row {

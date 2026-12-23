@@ -144,3 +144,7 @@ export function roomFacilities(room) {
 export function roomTags(room) {
   return ['独立卫浴', '厨房', roomCount(room) >= 2 ? '阳台' : '空调']
 }
+
+/** 筛选可选项：与展示推导使用的户型、朝向保持一致 */
+export const ROOM_LAYOUTS = Object.values(LAYOUT_TEXTS)
+export const ROOM_ORIENTATIONS = ORIENTATIONS
