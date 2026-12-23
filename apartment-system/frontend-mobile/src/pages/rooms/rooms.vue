@@ -10,6 +10,9 @@
       </view>
     </view>
 
+    <!-- 下拉展开时的点击遮罩：点空白处收起 -->
+    <view v-if="openPanel" class="dropdown-mask" @click="closePanel" />
+
     <!-- 页签 + 筛选区整体吸顶：滚动时始终可切换视图与筛选条件 -->
     <view class="sticky-head">
       <view class="tabs">
@@ -29,46 +32,81 @@
         </view>
       </view>
 
-      <!-- 筛选条件：仅「在租房源」页签需要，随页签一起吸顶 -->
-      <view v-show="tab === 'rooms'" class="filter-card">
+      <!-- 筛选条：单行下拉，仿贝壳的紧凑筛选栏 -->
+      <view class="filter-bar">
+        <view
+          class="filter-item"
+          :class="{ 'filter-item--active': openPanel === 'building' || buildingIndex > 0 }"
+          @click="togglePanel('building')"
+        >
+          <text class="filter-label">{{ currentBuildingLabel }}</text>
+          <text class="filter-caret" :class="{ 'filter-caret--open': openPanel === 'building' }">▾</text>
+        </view>
+
+        <view class="filter-divider" />
+
+        <view
+          class="filter-item"
+          :class="{ 'filter-item--active': openPanel === 'status' || statusFilter !== '' }"
+          @click="togglePanel('status')"
+        >
+          <text class="filter-label">{{ currentStatusLabel }}</text>
+          <text class="filter-caret" :class="{ 'filter-caret--open': openPanel === 'status' }">▾</text>
+        </view>
+
+        <view class="filter-divider" />
+
+        <view
+          class="filter-item"
+          :class="{ 'filter-item--active': openPanel === 'search' || keyword !== '' }"
+          @click="togglePanel('search')"
+        >
+          <text class="filter-icon">🔍</text>
+          <text class="filter-label">{{ keyword || '房间号' }}</text>
+        </view>
+      </view>
+
+      <!-- 下拉面板：浮在列表中，不挤压内容 -->
+      <view v-if="openPanel === 'building'" class="dropdown">
+        <view class="option-grid">
+          <view
+            v-for="(name, index) in buildingNames"
+            :key="name"
+            class="option"
+            :class="{ 'option-active': buildingIndex === index }"
+            @click="pickBuilding(index)"
+          >
+            {{ name }}
+          </view>
+        </view>
+      </view>
+
+      <view v-else-if="openPanel === 'status'" class="dropdown">
+        <view class="option-grid">
+          <view
+            v-for="item in statusFilters"
+            :key="item.value"
+            class="option"
+            :class="{ 'option-active': statusFilter === item.value }"
+            @click="pickStatus(item.value)"
+          >
+            {{ item.label }}
+          </view>
+        </view>
+      </view>
+
+      <view v-else-if="openPanel === 'search'" class="dropdown">
         <view class="search-row">
           <text class="search-icon">🔍</text>
           <input
             class="search-input"
             v-model="keyword"
-            placeholder="搜索房间号"
+            placeholder="输入房间号，如 301"
             confirm-type="search"
-            @confirm="reload"
+            focus
+            @confirm="applySearch"
           />
-          <text class="search-btn" @click="reload">搜索</text>
-        </view>
-
-        <!-- 楼宇筛选：横向可滑动胶囊标签 -->
-        <scroll-view scroll-x class="pill-scroll">
-          <view class="pill-line">
-            <view
-              v-for="(name, index) in buildingNames"
-              :key="name"
-              class="pill"
-              :class="buildingIndex === index ? 'pill-active' : 'pill-normal'"
-              @click="changeBuilding(index)"
-            >
-              {{ name }}
-            </view>
-          </view>
-        </scroll-view>
-
-        <!-- 状态筛选 -->
-        <view class="pill-line pill-line--status">
-          <view
-            v-for="item in statusFilters"
-            :key="item.value"
-            class="pill"
-            :class="statusFilter === item.value ? 'pill-active' : 'pill-normal'"
-            @click="changeStatus(item.value)"
-          >
-            {{ item.label }}
-          </view>
+          <text class="search-btn" @click="applySearch">搜索</text>
         </view>
       </view>
     </view>
@@ -137,7 +175,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import { listBuildings, pageRooms } from '@/utils/api'
 import { roomStatusMap, labelOf, typeOf } from '@/utils/dict'
@@ -152,6 +190,8 @@ import {
 } from '@/utils/room'
 
 const tab = ref('rooms')
+/** 当前展开的筛选下拉：building / status / search，空串表示收起 */
+const openPanel = ref('')
 const buildings = ref([])
 const buildingNames = ref(['全部楼宇'])
 const buildingIndex = ref(0)
@@ -193,6 +233,45 @@ onReachBottom(() => {
 
 function switchTab(next) {
   tab.value = next
+  closePanel()
+}
+
+/** 下拉筛选标签：默认显示维度名，选中后显示当前值 */
+const currentBuildingLabel = computed(() =>
+  buildingIndex.value === 0 ? '楼宇' : buildingNames.value[buildingIndex.value] || '楼宇'
+)
+
+const currentStatusLabel = computed(() => {
+  if (!statusFilter.value) {
+    return '状态'
+  }
+  const hit = statusFilters.find((item) => item.value === statusFilter.value)
+  return hit ? hit.label : '状态'
+})
+
+function togglePanel(name) {
+  openPanel.value = openPanel.value === name ? '' : name
+}
+
+function closePanel() {
+  openPanel.value = ''
+}
+
+function pickBuilding(index) {
+  buildingIndex.value = index
+  closePanel()
+  reload()
+}
+
+function pickStatus(value) {
+  statusFilter.value = value
+  closePanel()
+  reload()
+}
+
+function applySearch() {
+  closePanel()
+  reload()
 }
 
 function loadMore() {
@@ -209,19 +288,6 @@ async function loadBuildings() {
   } catch (e) {
     buildings.value = []
   }
-}
-
-function changeBuilding(index) {
-  if (buildingIndex.value === index) {
-    return
-  }
-  buildingIndex.value = index
-  reload()
-}
-
-function changeStatus(value) {
-  statusFilter.value = value
-  reload()
 }
 
 function currentBuildingId() {
@@ -365,13 +431,108 @@ function openRoom(room) {
   box-shadow: 0 6rpx 14rpx rgba(217, 120, 47, 0.26);
 }
 
-/* ---------- 筛选区 ---------- */
-.filter-card {
+/* ---------- 筛选条：单行下拉，仿贝壳紧凑筛选栏 ---------- */
+.filter-bar {
+  display: flex;
+  align-items: center;
   margin-top: 16rpx;
+  height: 80rpx;
   background: #ffffff;
-  border-radius: 24rpx;
-  padding: 20rpx 0 12rpx;
+  border-radius: 20rpx;
   box-shadow: 0 8rpx 22rpx rgba(84, 58, 34, 0.05);
+}
+
+.filter-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  height: 100%;
+}
+
+.filter-label {
+  max-width: 150rpx;
+  font-size: 25rpx;
+  color: #5b5147;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-caret {
+  font-size: 20rpx;
+  color: #b3a696;
+  transition: transform 0.18s ease;
+}
+
+.filter-caret--open {
+  transform: rotate(180deg);
+  color: #d9782f;
+}
+
+.filter-icon {
+  font-size: 22rpx;
+}
+
+.filter-item--active .filter-label,
+.filter-item--active .filter-icon {
+  color: #d9782f;
+  font-weight: 600;
+}
+
+.filter-divider {
+  width: 1rpx;
+  height: 28rpx;
+  background: #efe6dc;
+  flex-shrink: 0;
+}
+
+/* 下拉面板：绝对定位浮在列表之上，不挤压内容 */
+.dropdown {
+  position: absolute;
+  left: 24rpx;
+  right: 24rpx;
+  top: calc(100% + 4rpx);
+  z-index: 30;
+  padding: 20rpx;
+  background: #ffffff;
+  border-radius: 20rpx;
+  box-shadow: 0 16rpx 32rpx rgba(84, 58, 34, 0.16);
+}
+
+.dropdown-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 15;
+  background: rgba(43, 36, 28, 0.16);
+}
+
+.option-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+}
+
+.option {
+  padding: 12rpx 28rpx;
+  border-radius: 999rpx;
+  background: #f3ede6;
+  color: #6e6255;
+  font-size: 24rpx;
+  line-height: 1.4;
+  border: 1rpx solid transparent;
+}
+
+.option-active {
+  background: #fdf1e6;
+  color: #c96a22;
+  border-color: rgba(217, 120, 47, 0.4);
+  font-weight: 600;
 }
 
 .search-row {
@@ -381,7 +542,6 @@ function openRoom(room) {
   border-radius: 999rpx;
   padding: 0 24rpx;
   height: 76rpx;
-  margin: 0 20rpx;
 }
 
 .search-icon {
@@ -399,44 +559,6 @@ function openRoom(room) {
   color: #d9782f;
   font-size: 25rpx;
   padding-left: 16rpx;
-}
-
-.pill-scroll {
-  white-space: nowrap;
-  margin-top: 16rpx;
-}
-
-.pill-line {
-  display: flex;
-  /* 内容宽度自适应，保证横向可滑动时胶囊不被压缩 */
-  width: max-content;
-  gap: 14rpx;
-  padding: 4rpx 20rpx;
-}
-
-.pill-line--status {
-  margin-top: 10rpx;
-}
-
-.pill {
-  flex-shrink: 0;
-  padding: 12rpx 28rpx;
-  border-radius: 999rpx;
-  font-size: 24rpx;
-  line-height: 1.4;
-}
-
-.pill-active {
-  background: #fdf1e6;
-  color: #c96a22;
-  border: 1rpx solid rgba(217, 120, 47, 0.4);
-  font-weight: 600;
-}
-
-.pill-normal {
-  background: #f3ede6;
-  color: #6e6255;
-  border: 1rpx solid transparent;
 }
 
 /* ---------- 房源卡片 ---------- */
