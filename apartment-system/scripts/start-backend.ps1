@@ -61,13 +61,21 @@ if (-not (Test-Path $logDir)) {
   New-Item -ItemType Directory -Path $logDir | Out-Null
 }
 
+$argsList = @('-Dfile.encoding=UTF-8', '-jar', $jar)
+$propsFile = Join-Path $root 'secrets\application-secrets.properties'
+if (Test-Path $propsFile) {
+  $propsUrl = ($propsFile -replace '\\', '/')
+  $argsList += "--spring.config.additional-location=file:$propsUrl"
+  Write-Host 'Using extra config: secrets/application-secrets.properties'
+}
+
 if ($Foreground) {
   Write-Host 'Backend running in foreground: http://localhost:8080'
-  & $javaExe '-Dfile.encoding=UTF-8' '-jar' $jar
+  & $javaExe @argsList
   exit $LASTEXITCODE
 }
 
-Start-Process -FilePath $javaExe -ArgumentList '-Dfile.encoding=UTF-8', '-jar', $jar `
+Start-Process -FilePath $javaExe -ArgumentList $argsList `
   -WorkingDirectory (Join-Path $root 'backend') -WindowStyle Hidden `
   -RedirectStandardOutput (Join-Path $logDir 'backend.out.log') `
   -RedirectStandardError (Join-Path $logDir 'backend.err.log')

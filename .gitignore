@@ -13,6 +13,7 @@ logs/
 
 # 本地密钥（后端启动脚本会读取其中的 secrets/backend.env）
 **/secrets/*.env
+**/secrets/*.properties
 
 # 运行期生成的文件（凭证、报表导出等）
 **/backend/data/
