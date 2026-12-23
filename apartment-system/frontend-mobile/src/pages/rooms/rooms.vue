@@ -124,6 +124,21 @@
         </view>
 
         <view class="more-group">
+          <text class="more-title">面积</text>
+          <view class="option-grid">
+            <view
+              v-for="item in areaOptions"
+              :key="item.value"
+              class="option"
+              :class="{ 'option-active': moreDraft.area === item.value }"
+              @click="moreDraft.area = item.value"
+            >
+              {{ item.label }}
+            </view>
+          </view>
+        </view>
+
+        <view class="more-group">
           <text class="more-title">户型</text>
           <view class="option-grid">
             <view
@@ -147,6 +162,21 @@
               class="option"
               :class="{ 'option-active': moreDraft.orientation === item.value }"
               @click="moreDraft.orientation = item.value"
+            >
+              {{ item.label }}
+            </view>
+          </view>
+        </view>
+
+        <view class="more-group">
+          <text class="more-title">排序</text>
+          <view class="option-grid">
+            <view
+              v-for="item in sortOptions"
+              :key="item.value"
+              class="option"
+              :class="{ 'option-active': moreDraft.sort === item.value }"
+              @click="moreDraft.sort = item.value"
             >
               {{ item.label }}
             </view>
@@ -224,6 +254,11 @@
         </view>
 
         <empty-block v-else-if="!loading && rooms.length === 0" text="没有符合条件的房源" icon="🏠" />
+
+        <!-- 空结果时给出快捷出口，避免用户卡在组合条件里 -->
+        <view v-if="!loading && rooms.length === 0 && hasFilter" class="empty-clear" @click="clearAllFilters">
+          清除全部筛选，看看全部房源
+        </view>
         <view v-if="loading && rooms.length > 0" class="loading-text">加载中…</view>
         <view v-else-if="rooms.length > 0 && rooms.length >= total" class="loading-text">
           没有更多了
@@ -273,10 +308,10 @@ const MAX_LOCAL_POOL = 100
 const loading = ref(false)
 
 /** 更多筛选已生效的条件 */
-const moreFilter = ref({ price: '', layout: '', orientation: '' })
+const moreFilter = ref({ price: '', area: '', layout: '', orientation: '', sort: '' })
 /** 更多筛选面板里的草稿条件，点「确定」才生效 */
-const moreDraft = ref({ price: '', layout: '', orientation: '' })
-/** 本地筛选模式下的全量候选房源（价格/户型/朝向为前端展示口径） */
+const moreDraft = ref({ price: '', area: '', layout: '', orientation: '', sort: '' })
+/** 本地筛选模式下的全量候选房源（价格/面积/户型/朝向为前端展示口径） */
 const localPool = ref([])
 
 // 价格区间贴合演示数据的租金分布（2000 / 2400 / 2800 / 3200 元）
@@ -285,6 +320,21 @@ const priceOptions = [
   { label: '2500 以下', value: 'lt2500', min: 0, max: 2500 },
   { label: '2500-3000', value: '2500-3000', min: 2500, max: 3000 },
   { label: '3000 以上', value: 'gte3000', min: 3000, max: Infinity }
+]
+
+// 面积区间贴合演示数据的面积分布（58 / 73 / 88 ㎡）
+const areaOptions = [
+  { label: '不限', value: '' },
+  { label: '60 ㎡ 以下', value: 'lt60', min: 0, max: 60 },
+  { label: '60-80 ㎡', value: '60-80', min: 60, max: 80 },
+  { label: '80 ㎡ 以上', value: 'gte80', min: 80, max: Infinity }
+]
+
+const sortOptions = [
+  { label: '默认排序', value: '' },
+  { label: '租金从低到高', value: 'rentAsc' },
+  { label: '租金从高到低', value: 'rentDesc' },
+  { label: '面积从大到小', value: 'areaDesc' }
 ]
 
 const layoutOptions = [{ label: '不限', value: '' }, ...ROOM_LAYOUTS.map((item) => ({ label: item, value: item }))]
@@ -340,12 +390,17 @@ const currentStatusLabel = computed(() => {
   return hit ? hit.label : '状态'
 })
 
-/** 更多筛选生效中的条件个数：0 表示未启用 */
+/** 更多筛选生效中的条件个数（含排序）：0 表示未启用 */
 const moreCount = computed(
-  () => ['price', 'layout', 'orientation'].filter((key) => moreFilter.value[key]).length
+  () => ['price', 'area', 'layout', 'orientation', 'sort'].filter((key) => moreFilter.value[key]).length
 )
 
 const moreActive = computed(() => moreCount.value > 0)
+
+/** 是否存在任何生效筛选，用于空结果时提供一键清除 */
+const hasFilter = computed(
+  () => moreActive.value || keyword.value !== '' || statusFilter.value !== '' || buildingIndex.value > 0
+)
 
 function togglePanel(name) {
   if (openPanel.value === name) {
@@ -381,7 +436,17 @@ function applySearch() {
 }
 
 function resetMoreDraft() {
-  moreDraft.value = { price: '', layout: '', orientation: '' }
+  moreDraft.value = { price: '', area: '', layout: '', orientation: '', sort: '' }
+}
+
+/** 一键清空所有筛选条件，回到全部房源 */
+function clearAllFilters() {
+  moreFilter.value = { price: '', area: '', layout: '', orientation: '', sort: '' }
+  keyword.value = ''
+  statusFilter.value = ''
+  buildingIndex.value = 0
+  closePanel()
+  reload()
 }
 
 function applyMore() {
@@ -390,15 +455,25 @@ function applyMore() {
   reload()
 }
 
-/** 价格、户型、朝向是前端展示口径，按推导后的值匹配 */
+/** 价格、面积、户型、朝向是前端展示口径，按推导后的值匹配 */
 function matchMore(room) {
-  const { price, layout, orientation } = moreFilter.value
+  const { price, area, layout, orientation } = moreFilter.value
 
   if (price) {
     const bucket = priceOptions.find((item) => item.value === price)
     if (bucket) {
       const rent = roomRent(room)
       if (rent < bucket.min || rent >= bucket.max) {
+        return false
+      }
+    }
+  }
+
+  if (area) {
+    const bucket = areaOptions.find((item) => item.value === area)
+    if (bucket) {
+      const value = roomArea(room)
+      if (value < bucket.min || value >= bucket.max) {
         return false
       }
     }
@@ -413,6 +488,23 @@ function matchMore(room) {
   }
 
   return true
+}
+
+/** 排序：租金或面积，未选择时保持后端默认顺序 */
+function sortRooms(list) {
+  const sort = moreFilter.value.sort
+  if (!sort) {
+    return list
+  }
+  const result = [...list]
+  if (sort === 'rentAsc') {
+    result.sort((a, b) => roomRent(a) - roomRent(b))
+  } else if (sort === 'rentDesc') {
+    result.sort((a, b) => roomRent(b) - roomRent(a))
+  } else if (sort === 'areaDesc') {
+    result.sort((a, b) => roomArea(b) - roomArea(a))
+  }
+  return result
 }
 
 function loadMore() {
@@ -472,7 +564,7 @@ async function loadRooms() {
     if (moreActive.value) {
       // 价格/户型/朝向不在后端查询条件里：先取满足服务端条件的房源，再本地过滤与分页
       const page = await pageRooms({ ...serverParams(), pageNum: 1, pageSize: MAX_LOCAL_POOL })
-      localPool.value = (page.list || []).filter(matchMore)
+      localPool.value = sortRooms((page.list || []).filter(matchMore))
       total.value = localPool.value.length
       rooms.value = localPool.value.slice(0, pageSize)
       pageNum.value = 1
@@ -789,6 +881,18 @@ function openRoom(room) {
 
 .skeleton-list {
   padding-bottom: 8rpx;
+}
+
+.empty-clear {
+  margin: 8rpx auto 24rpx;
+  padding: 16rpx 32rpx;
+  width: 380rpx;
+  text-align: center;
+  border-radius: 999rpx;
+  background: #fdf1e6;
+  color: #c96a22;
+  font-size: 25rpx;
+  font-weight: 600;
 }
 
 .room-card {
