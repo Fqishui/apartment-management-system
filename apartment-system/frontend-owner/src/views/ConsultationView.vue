@@ -338,8 +338,9 @@ onMounted(loadSessions)
 .consultation-page {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  min-height: 620px;
+  /* 顶部导航 72 + 内容上下留白 72 + 页脚 86 + 边框余量 4，剩余高度全部给对话区，保证输入框始终在首屏 */
+  height: calc(100vh - 234px);
+  min-height: 460px;
 }
 
 .head-actions {
